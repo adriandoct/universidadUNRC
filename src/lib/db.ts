@@ -2928,22 +2928,30 @@ export const db = {
     localStorage.setItem('unrc_asistencias', JSON.stringify(list));
 
     if (supabase && newItems.length > 0) {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       try {
-        await supabase.from('asistencias').insert(
-          newItems.map(item => ({
-            alumno_id: item.alumno_id,
-            grupo_id: item.grupo_id,
-            tipo: item.tipo,
-            estado: item.estado,
-            fecha: item.fecha,
-            hora: item.hora,
-            dispositivo: item.dispositivo,
-            ubicacion: item.ubicacion,
-            escaneado_por: item.escaneado_por,
-            observaciones: item.observaciones,
-            materia: item.materia || null
-          }))
-        );
+        const primaryPayload = newItems.map(item => ({
+          alumno_id: item.alumno?.id && uuidRegex.test(item.alumno.id) ? item.alumno.id : item.alumno_id,
+          grupo_id: item.grupo_id && uuidRegex.test(item.grupo_id) ? item.grupo_id : null,
+          tipo: item.tipo,
+          estado: item.estado,
+          fecha: item.fecha,
+          hora: item.hora,
+          dispositivo: item.dispositivo,
+          ubicacion: item.ubicacion,
+          escaneado_por: item.escaneado_por,
+          observaciones: item.materia
+            ? `${item.observaciones ? `${item.observaciones} | ` : ''}[Materia: ${item.materia}]`
+            : item.observaciones || null,
+          materia: item.materia || null
+        }));
+        const { error: insErr } = await supabase.from('asistencias').insert(primaryPayload);
+        if (insErr) {
+          // Fallback si la tabla remota asistencias no tiene columna 'materia'
+          const fallbackPayload = primaryPayload.map(({ materia: _m, ...rest }) => rest);
+          const { error: fbErr } = await supabase.from('asistencias').insert(fallbackPayload);
+          if (fbErr) console.warn('Supabase batch asistencias fallback notice:', fbErr.message);
+        }
       } catch (e) {
         console.warn('Supabase batch asistencias notice:', e);
       }
@@ -3168,18 +3176,25 @@ export const db = {
     localStorage.setItem('unrc_participaciones', JSON.stringify(list));
 
     if (supabase && newItems.length > 0) {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       try {
-        await supabase.from('participaciones').insert(
-          newItems.map(p => ({
-            alumno_id: p.alumno_id,
-            grupo_id: p.grupo_id,
-            fecha: p.fecha,
-            tipo: p.tipo,
-            puntos: p.puntos,
-            observaciones: p.observaciones,
-            materia: p.materia || null
-          }))
-        );
+        const primaryPayload = newItems.map(p => ({
+          alumno_id: p.alumno?.id && uuidRegex.test(p.alumno.id) ? p.alumno.id : p.alumno_id,
+          grupo_id: p.grupo_id && uuidRegex.test(p.grupo_id) ? p.grupo_id : null,
+          fecha: p.fecha,
+          tipo: p.tipo,
+          puntos: p.puntos,
+          observaciones: p.materia
+            ? `${p.observaciones ? `${p.observaciones} | ` : ''}[Materia: ${p.materia}]`
+            : p.observaciones || null,
+          materia: p.materia || null
+        }));
+        const { error: insErr } = await supabase.from('participaciones').insert(primaryPayload);
+        if (insErr) {
+          const fallbackPayload = primaryPayload.map(({ materia: _m, ...rest }) => rest);
+          const { error: fbErr } = await supabase.from('participaciones').insert(fallbackPayload);
+          if (fbErr) console.warn('Supabase batch participaciones fallback notice:', fbErr.message);
+        }
       } catch (e) {
         console.warn('Supabase batch participaciones notice:', e);
       }

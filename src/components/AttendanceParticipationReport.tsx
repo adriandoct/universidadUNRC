@@ -33,7 +33,13 @@ import {
   BadgeCheck
 } from 'lucide-react';
 import { db, Alumno, Asistencia, Participacion, Materia, Grupo, Docente } from '@/lib/db';
-import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync } from '@/lib/googleSheetsSync';
+import {
+  seedLacMatematicasDataSync,
+  seedHospedajeDataSync,
+  seedLcdnStudentsSync,
+  exportAllCoursesGoogleSheetsWorkbook,
+  SEMESTER_CLOSING_DATE
+} from '@/lib/googleSheetsSync';
 import { getTijuanaDateString, formatTijuanaDisplayDate } from '@/lib/tijuanaTime';
 import {
   ReporteItemAlumno,
@@ -567,6 +573,26 @@ export default function AttendanceParticipationReport({
   }, [reporteResumen.items]);
 
   // Manejadores de exportación
+  const handleExportAllGoogleSheets = () => {
+    try {
+      const res = exportAllCoursesGoogleSheetsWorkbook({
+        allAlumnos: alumnos,
+        allAsistencias: asistencias,
+        allParticipaciones: participaciones,
+        closingDate: SEMESTER_CLOSING_DATE,
+        docenteNombre: reporteResumen.docenteNombre,
+        ciclo: reporteResumen.ciclo,
+      });
+      setToastMessage(
+        `📊 Reporte Google Sheets consolidado (${res.coursesExported} materias, ${res.totalStudents} alumnos al 18 dic) descargado con éxito`
+      );
+      setTimeout(() => setToastMessage(null), 6000);
+    } catch (err) {
+      console.error(err);
+      alert('Error al generar el reporte consolidado para Google Sheets');
+    }
+  };
+
   const handleExportExcel = () => {
     try {
       exportReporteToExcel(reporteResumen);
@@ -693,6 +719,16 @@ export default function AttendanceParticipationReport({
             >
               <FileText className="w-4 h-4 text-gray-400" />
               <span>CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportAllGoogleSheets}
+              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-black text-xs font-black transition-all flex items-center space-x-2 shadow-lg shadow-amber-500/30 cursor-pointer"
+              title="Descargar libro .xlsx con TODAS las materias impartidas hasta el 18 de diciembre listo para Google Sheets (letras UNRC + % Asistencia + % Participación)"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-black" />
+              <span>Google Sheets (Todas las Materias al 18 Dic)</span>
             </button>
 
             <button

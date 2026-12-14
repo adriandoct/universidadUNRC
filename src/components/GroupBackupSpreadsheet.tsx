@@ -19,16 +19,20 @@ import {
   Layers,
   Sparkles,
   Award,
-  Check
+  Check,
+  Copy
 } from 'lucide-react';
-import type { Asistencia, Participacion } from '@/lib/db';
+import { db, type Asistencia, type Participacion } from '@/lib/db';
 import type { StudentItem } from './AttendanceSheet';
 import {
   CourseGoogleSheetConfig,
+  SEMESTER_CLOSING_DATE,
   formatDateColumnLabel,
   generateGroupMatrixData,
   exportGroupSecondaryBackupExcel,
-  exportGroupSecondaryBackupCsv
+  exportGroupSecondaryBackupCsv,
+  exportAllCoursesGoogleSheetsWorkbook,
+  buildGoogleSheetsCopyableMatrixTSV
 } from '@/lib/googleSheetsSync';
 import confetti from 'canvas-confetti';
 
@@ -76,25 +80,30 @@ export default function GroupBackupSpreadsheet({
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'present' | 'late' | 'absent' | 'excused'>('all');
   const [downloadSuccessToast, setDownloadSuccessToast] = useState<string | null>(null);
+  const [isExportingAll, setIsExportingAll] = useState(false);
 
   const activeMateria = courseMateria || courseName;
   const activeGrupo = courseGrupo || sheetConfig?.grupo || 'Grupo';
 
-  // Combinar fechas oficiales del curso con cualquier fecha registrada en asistencias o participaciones
+  // Combinar fechas oficiales del curso con cualquier fecha registrada en asistencias o participaciones (hasta cierre 18 dic)
   const datesToUse = useMemo(() => {
     const dateSet = new Set<string>();
 
     if (sheetConfig?.classDates && sheetConfig.classDates.length > 0) {
-      sheetConfig.classDates.forEach((d) => dateSet.add(d));
+      sheetConfig.classDates.forEach((d) => {
+        if (d <= SEMESTER_CLOSING_DATE) dateSet.add(d);
+      });
     }
     if (classDates && classDates.length > 0) {
-      classDates.forEach((d) => dateSet.add(d));
+      classDates.forEach((d) => {
+        if (d <= SEMESTER_CLOSING_DATE) dateSet.add(d);
+      });
     }
     allAsistencias.forEach((a) => {
-      if (a.fecha) dateSet.add(a.fecha);
+      if (a.fecha && a.fecha <= SEMESTER_CLOSING_DATE) dateSet.add(a.fecha);
     });
     allParticipaciones.forEach((p) => {
-      if (p.fecha) dateSet.add(p.fecha);
+      if (p.fecha && p.fecha <= SEMESTER_CLOSING_DATE) dateSet.add(p.fecha);
     });
 
     return Array.from(dateSet).sort();
@@ -110,6 +119,7 @@ export default function GroupBackupSpreadsheet({
       courseId,
       materia: activeMateria,
       grupo: activeGrupo,
+      closingDate: SEMESTER_CLOSING_DATE,
     });
   }, [students, datesToUse, allAsistencias, allParticipaciones, courseId, activeMateria, activeGrupo]);
 
@@ -122,7 +132,7 @@ export default function GroupBackupSpreadsheet({
     );
   }, [matrix.rows, searchQuery]);
 
-  // Lista detallada (fila por fila: alumno x día)
+  // Lista detallada (fila por fila: alumno x día con pase de lista)
   const detailedList = useMemo(() => {
     const list: Array<{
       num: number;
@@ -130,7 +140,7 @@ export default function GroupBackupSpreadsheet({
       nombre: string;
       date: string;
       dateLabel: string;
-      asistencia: 'A' | 'R' | 'F' | 'J';
+      asistencia: 'A' | 'R' | 'F' | 'J' | '';
       asistenciaLabel: string;
       participacion: string;
       participacionLabel: string;
@@ -143,7 +153,7 @@ export default function GroupBackupSpreadsheet({
     matrix.rows.forEach((st) => {
       datesToUse.forEach((d) => {
         const item = st.dates[d];
-        if (!item) return;
+        if (!item || !item.hasRecord) return;
 
         list.push({
           num: count++,
@@ -236,8 +246,59 @@ export default function GroupBackupSpreadsheet({
     }
   };
 
+  // Manejador de descarga CONSOLIDADA de TODAS las materias para Google Sheets (hasta 18 dic)
+  const handleDownloadAllCoursesGoogleSheets = async () => {
+    try {
+      setIsExportingAll(true);
+      const [alumnosAll, asistAll, partAll] = await Promise.all([
+        db.getAlumnos(),
+        db.getAsistencias(),
+        db.getParticipaciones(),
+      ]);
+
+      const res = exportAllCoursesGoogleSheetsWorkbook({
+        allAlumnos: alumnosAll || [],
+        allAsistencias: asistAll || [],
+        allParticipaciones: partAll || [],
+        closingDate: SEMESTER_CLOSING_DATE,
+        docenteNombre,
+        ciclo,
+      });
+
+      try {
+        confetti({ particleCount: 80, spread: 75, origin: { y: 0.6 } });
+      } catch (_) {}
+
+      setDownloadSuccessToast(
+        `📊 Reporte Google Sheets consolidado descargado (${res.coursesExported} materias, ${res.totalStudents} alumnos hasta el 18 dic) con letras UNRC y fórmulas horizontales de % Asistencia y % Participación.`
+      );
+      setTimeout(() => setDownloadSuccessToast(null), 9000);
+    } catch (err: any) {
+      alert(`Error generando reporte consolidado Google Sheets: ${err?.message || err}`);
+    } finally {
+      setIsExportingAll(false);
+    }
+  };
+
+  // Copiar la matriz completa (con letras y porcentajes horizontales) lista para pegar en Google Sheets
+  const handleCopyMatrixForGoogleSheets = async () => {
+    try {
+      const tsv = buildGoogleSheetsCopyableMatrixTSV({ matrix });
+      await navigator.clipboard.writeText(tsv);
+      setDownloadSuccessToast(
+        `📋 Matriz horizontal de "${activeMateria}" copiada al portapapeles (fechas hasta 18 dic + % Asistencia + % Participación). Pégala directo en Google Sheets con Ctrl+V.`
+      );
+      setTimeout(() => setDownloadSuccessToast(null), 7000);
+    } catch (err: any) {
+      alert(`No se pudo copiar al portapapeles: ${err?.message || err}`);
+    }
+  };
+
   // Estilo visual de celda según el código oficial de la UNRC
   const getCellBadgeStyle = (code: string) => {
+    if (!code) {
+      return 'bg-white/5 text-gray-500 border-white/10';
+    }
     if (code === 'App') {
       return 'bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-black border-amber-300 shadow-md shadow-amber-400/30';
     }
@@ -297,15 +358,38 @@ export default function GroupBackupSpreadsheet({
           {/* Botones Principales de Respaldo y Google Sheets */}
           <div className="flex flex-wrap items-center gap-2 self-stretch lg:self-auto">
             
-            {/* BOTÓN PRIMARIO: DESCARGAR RESPALDO SECUNDARIO (.XLSX) */}
+            {/* BOTÓN CONSOLIDADO: TODAS LAS MATERIAS PARA GOOGLE SHEETS (HASTA 18 DIC) */}
+            <button
+              type="button"
+              onClick={handleDownloadAllCoursesGoogleSheets}
+              disabled={isExportingAll}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-black font-black text-xs shadow-lg shadow-amber-500/30 transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
+              title="Descargar libro .xlsx consolidado con TODAS las materias impartidas hasta el 18 de diciembre, listo para abrir en Google Sheets con letras UNRC y % Asistencia / % Participación"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-black" />
+              <span>{isExportingAll ? 'Generando...' : 'Reporte Google Sheets (Todas las Materias al 18 Dic)'}</span>
+            </button>
+
+            {/* BOTÓN PRIMARIO: DESCARGAR RESPALDO SECUNDARIO (.XLSX) DE ESTA MATERIA */}
             <button
               type="button"
               onClick={handleDownloadExcelBackup}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:from-emerald-300 hover:to-teal-300 text-black font-black text-xs shadow-lg shadow-emerald-500/30 transition-all flex items-center space-x-2 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:from-emerald-300 hover:to-teal-300 text-black font-black text-xs shadow-lg shadow-emerald-500/30 transition-all flex items-center space-x-2 cursor-pointer"
               title="Descargar libro de cálculo en Excel con la Sábana General y el Historial Detallado de este grupo"
             >
               <Download className="w-4 h-4 text-black" />
-              <span>Descargar Respaldo Secundario (.xlsx)</span>
+              <span>Solo esta Materia (.xlsx)</span>
+            </button>
+
+            {/* COPIAR MATRIZ HORIZONTAL DIRECTO PARA CTRL+V EN GOOGLE SHEETS */}
+            <button
+              type="button"
+              onClick={handleCopyMatrixForGoogleSheets}
+              className="px-3.5 py-2.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/40 text-blue-200 font-bold text-xs transition-all flex items-center space-x-1.5 cursor-pointer"
+              title="Copiar toda la tabla horizontal con letras y porcentajes para pegar en Google Sheets con Ctrl+V"
+            >
+              <Copy className="w-3.5 h-3.5 text-blue-300" />
+              <span>Copiar p/Sheets</span>
             </button>
 
             {/* BOTÓN CSV */}
@@ -393,8 +477,8 @@ export default function GroupBackupSpreadsheet({
               <Calendar className="w-4 h-4" />
             </div>
             <div className="truncate">
-              <span className="text-[10px] text-cyan-300/80 uppercase font-bold block truncate">Sesiones Oficiales</span>
-              <span className="text-base font-black text-cyan-300">{matrix.totalDates} fechas de clase</span>
+              <span className="text-[10px] text-cyan-300/80 uppercase font-bold block truncate">Sesiones c/Pase (al 18 Dic)</span>
+              <span className="text-base font-black text-cyan-300">{matrix.totalSesionesConPaseLista} / {matrix.totalDates} fechas</span>
             </div>
           </div>
 
@@ -404,7 +488,7 @@ export default function GroupBackupSpreadsheet({
             </div>
             <div className="truncate">
               <span className="text-[10px] text-emerald-300/80 uppercase font-bold block truncate">Promedio Asistencia</span>
-              <span className="text-base font-black text-emerald-300">{matrix.promedioAsistenciaGlobal}%</span>
+              <span className="text-base font-black text-emerald-300">{matrix.promedioAsistenciaGlobal.toFixed(1)}%</span>
             </div>
           </div>
 
@@ -413,8 +497,8 @@ export default function GroupBackupSpreadsheet({
               <Star className="w-4 h-4 fill-amber-400" />
             </div>
             <div className="truncate">
-              <span className="text-[10px] text-amber-300/80 uppercase font-bold block truncate">Participaciones</span>
-              <span className="text-base font-black text-amber-300">{matrix.totalPuntosGlobal} pts acumulados</span>
+              <span className="text-[10px] text-amber-300/80 uppercase font-bold block truncate">Promedio Participación</span>
+              <span className="text-base font-black text-amber-300">{matrix.promedioParticipacionGlobal.toFixed(1)}%</span>
             </div>
           </div>
 
@@ -522,24 +606,27 @@ export default function GroupBackupSpreadsheet({
                     </th>
                   ))}
 
-                  {/* Columnas de Totales Acumulados */}
-                  <th className="p-3 text-center min-w-[70px] bg-emerald-950/40 text-emerald-300 border-r border-white/10">
+                  {/* Columnas de Totales Acumulados Horizontales */}
+                  <th className="p-3 text-center min-w-[65px] bg-emerald-950/40 text-emerald-300 border-r border-white/10">
                     Asist (A)
                   </th>
-                  <th className="p-3 text-center min-w-[65px] bg-amber-950/30 text-amber-300 border-r border-white/10">
+                  <th className="p-3 text-center min-w-[60px] bg-amber-950/30 text-amber-300 border-r border-white/10">
                     Ret (R)
                   </th>
-                  <th className="p-3 text-center min-w-[65px] bg-rose-950/30 text-rose-300 border-r border-white/10">
+                  <th className="p-3 text-center min-w-[60px] bg-blue-950/30 text-blue-300 border-r border-white/10">
+                    Just (J)
+                  </th>
+                  <th className="p-3 text-center min-w-[60px] bg-rose-950/30 text-rose-300 border-r border-white/10">
                     Falt (F)
                   </th>
                   <th className="p-3 text-center min-w-[75px] bg-amber-950/40 text-amber-200 border-r border-white/10">
                     Part. Total
                   </th>
-                  <th className="p-3 text-center min-w-[80px] bg-amber-500/10 text-amber-300 border-r border-white/10">
-                    Puntos (pts)
-                  </th>
-                  <th className="p-3 text-center min-w-[85px] bg-emerald-500/15 text-emerald-300 font-extrabold">
+                  <th className="p-3 text-center min-w-[90px] bg-emerald-500/15 text-emerald-300 font-extrabold border-r border-white/10">
                     % Asistencia
+                  </th>
+                  <th className="p-3 text-center min-w-[100px] bg-amber-500/15 text-amber-300 font-extrabold">
+                    % Participación
                   </th>
                 </tr>
               </thead>
@@ -548,7 +635,7 @@ export default function GroupBackupSpreadsheet({
               <tbody className="divide-y divide-white/5 font-mono text-xs">
                 {filteredMatrixRows.length === 0 ? (
                   <tr>
-                    <td colSpan={datesToUse.length + 9} className="p-8 text-center text-gray-500 italic">
+                    <td colSpan={datesToUse.length + 10} className="p-8 text-center text-gray-500 italic">
                       No se encontraron alumnos con el criterio de búsqueda.
                     </td>
                   </tr>
@@ -573,20 +660,28 @@ export default function GroupBackupSpreadsheet({
                       {/* Celdas de Fecha con Código Oficial */}
                       {datesToUse.map((dStr) => {
                         const cell = st.dates[dStr];
-                        const code = cell?.rawCode || 'A';
+                        const code = cell?.rawCode ?? '';
                         return (
                           <td
                             key={dStr}
                             className="p-1.5 text-center border-r border-white/10"
-                            title={`${st.nombre} • ${dStr}: ${cell?.asistenciaLabel || 'Presente'} • ${cell?.participacionLabel || 'Sin Participación'} • ${cell?.puntos || 0} pts`}
+                            title={
+                              cell?.hasRecord
+                                ? `${st.nombre} • ${dStr}: ${cell.asistenciaLabel} • ${cell.participacionLabel} • ${cell.puntos} pts`
+                                : `${st.nombre} • ${dStr}: Sin pase de lista registrado`
+                            }
                           >
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded-md text-[10px] border ${getCellBadgeStyle(
-                                code
-                              )}`}
-                            >
-                              {code}
-                            </span>
+                            {code ? (
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-md text-[10px] border ${getCellBadgeStyle(
+                                  code
+                                )}`}
+                              >
+                                {code}
+                              </span>
+                            ) : (
+                              <span className="text-gray-600 text-[10px]">—</span>
+                            )}
                           </td>
                         );
                       })}
@@ -598,16 +693,16 @@ export default function GroupBackupSpreadsheet({
                       <td className="p-3 text-center text-amber-300 bg-amber-950/15 border-r border-white/10">
                         {st.totalRetardos}
                       </td>
+                      <td className="p-3 text-center text-blue-300 bg-blue-950/15 border-r border-white/10">
+                        {st.totalJustificados}
+                      </td>
                       <td className="p-3 text-center text-rose-300 bg-rose-950/15 border-r border-white/10">
                         {st.totalFaltas}
                       </td>
-                      <td className="p-3 text-center text-amber-200 font-bold bg-amber-950/20 border-r border-white/10">
+                      <td className="p-3 text-center text-amber-200 font-bold bg-amber-950/20 border-r border-white/10" title={`${st.sesionesConParticipacion} sesiones con participación (${st.totalParticipaciones} totales)`}>
                         {st.totalParticipaciones}
                       </td>
-                      <td className="p-3 text-center text-amber-300 font-black bg-amber-500/10 border-r border-white/10">
-                        {st.totalPuntos}
-                      </td>
-                      <td className="p-3 text-center bg-emerald-500/10">
+                      <td className="p-3 text-center bg-emerald-500/10 border-r border-white/10">
                         <span
                           className={`font-black ${
                             st.porcentajeAsistencia >= 80
@@ -617,7 +712,20 @@ export default function GroupBackupSpreadsheet({
                               : 'text-rose-400'
                           }`}
                         >
-                          {st.porcentajeAsistencia}%
+                          {st.porcentajeAsistencia.toFixed(1)}%
+                        </span>
+                      </td>
+                      <td className="p-3 text-center bg-amber-500/10" title={`${st.sesionesConParticipacion} sesiones con participación ÷ ${st.sesionesAsistidas} sesiones asistidas (A/R)`}>
+                        <span
+                          className={`font-black ${
+                            st.porcentajeParticipacion >= 70
+                              ? 'text-amber-300'
+                              : st.porcentajeParticipacion >= 40
+                              ? 'text-cyan-300'
+                              : 'text-gray-300'
+                          }`}
+                        >
+                          {st.porcentajeParticipacion.toFixed(1)}%
                         </span>
                       </td>
                     </tr>
@@ -629,17 +737,23 @@ export default function GroupBackupSpreadsheet({
               <tfoot className="bg-[#0A1624] text-xs font-bold border-t border-emerald-500/30">
                 <tr>
                   <td colSpan={3} className="p-3 text-right uppercase text-gray-400 font-black tracking-wider border-r border-white/10 sticky left-0 bg-[#0A1624] z-20 shadow-[4px_0_10px_rgba(0,0,0,0.5)]">
-                    Totales Presentes por Fecha:
+                    Totales / Promedio Grupo:
                   </td>
 
                   {datesToUse.map((dStr) => {
                     const st = matrix.dateStats[dStr];
                     return (
                       <td key={dStr} className="p-2 text-center text-[10px] border-r border-white/10">
-                        <div className="text-emerald-400 font-bold">{st?.presentes || 0} pres</div>
-                        {st?.participaciones ? (
-                          <div className="text-amber-400 text-[9px]">★ {st.participaciones}</div>
-                        ) : null}
+                        {st?.hasRollCall ? (
+                          <>
+                            <div className="text-emerald-400 font-bold">{st.presentes}A</div>
+                            {st.participaciones ? (
+                              <div className="text-amber-400 text-[9px]">★ {st.participaciones}</div>
+                            ) : null}
+                          </>
+                        ) : (
+                          <span className="text-gray-600">—</span>
+                        )}
                       </td>
                     );
                   })}
@@ -650,17 +764,20 @@ export default function GroupBackupSpreadsheet({
                   <td className="p-3 text-center text-amber-300 font-black bg-amber-950/30 border-r border-white/10">
                     {matrix.rows.reduce((s, r) => s + r.totalRetardos, 0)}
                   </td>
+                  <td className="p-3 text-center text-blue-300 font-black bg-blue-950/30 border-r border-white/10">
+                    {matrix.rows.reduce((s, r) => s + r.totalJustificados, 0)}
+                  </td>
                   <td className="p-3 text-center text-rose-300 font-black bg-rose-950/30 border-r border-white/10">
                     {matrix.rows.reduce((s, r) => s + r.totalFaltas, 0)}
                   </td>
                   <td className="p-3 text-center text-amber-200 font-black bg-amber-950/40 border-r border-white/10">
                     {matrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0)}
                   </td>
-                  <td className="p-3 text-center text-amber-300 font-black bg-amber-500/10 border-r border-white/10">
-                    {matrix.totalPuntosGlobal}
+                  <td className="p-3 text-center text-emerald-300 font-black bg-emerald-500/20 border-r border-white/10">
+                    {matrix.promedioAsistenciaGlobal.toFixed(1)}%
                   </td>
-                  <td className="p-3 text-center text-emerald-300 font-black bg-emerald-500/20">
-                    {matrix.promedioAsistenciaGlobal}%
+                  <td className="p-3 text-center text-amber-300 font-black bg-amber-500/20">
+                    {matrix.promedioParticipacionGlobal.toFixed(1)}%
                   </td>
                 </tr>
               </tfoot>

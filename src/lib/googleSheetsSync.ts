@@ -24,6 +24,8 @@ export interface CourseGoogleSheetConfig {
   classDates: string[];
 }
 
+export const SEMESTER_CLOSING_DATE = '2026-12-18';
+
 export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
   // 1. ADMINISTRACIÓN DE EMPRESAS DE HOSPEDAJE
   {
@@ -70,8 +72,7 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
       '2026-12-05', // 5 dic
       '2026-12-09', // 9 dic
       '2026-12-12', // 12 dic
-      '2026-12-16', // 16 dic
-      '2026-12-19', // 19 dic
+      '2026-12-16', // 16 dic (última sesión antes del cierre 18 dic)
     ],
   },
 
@@ -90,7 +91,7 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
     docenteNombre: 'Dr. Adrian Silva',
     docenteId: 'DOC-UNRC-03',
     ciclo: '2026-2',
-    badgeLabel: '6 Alumnos LCDN 301 Oficiales',
+    badgeLabel: '9 Alumnos LCDN 301 Oficiales',
     colorScheme: 'emerald',
     classDates: [
       '2026-09-01',
@@ -107,8 +108,7 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
       '2026-10-08',
       '2026-10-13',
       '2026-10-15',
-      '2026-10-17',
-      '2026-10-20', // Hoy (Martes 20 oct)
+      '2026-10-20',
       '2026-10-22',
       '2026-10-27',
       '2026-10-29',
@@ -129,13 +129,13 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
     ],
   },
 
-  // 3. PROGRAMACIÓN PARA LA CIENCIA DE DATOS
+  // 3. PROGRAMACIÓN PARA LA CIENCIA DE DATOS (Lunes y Viernes según horario oficial)
   {
     id: 'ciencia_datos',
     materia: 'Programación para la ciencia de datos',
     materiaKeywords: ['programación para la ciencia', 'programacion para la ciencia', 'ciencia de datos', 'programacion ciencia', 'programación ciencia'],
     grupo: 'PHLCDN-201-TIJ',
-    grupoKeywords: ['phlcdn-201', '201-lcdn', '201', 'lcdn-201', 'lcdn201'],
+    grupoKeywords: ['phlcdn-201', '201-lcdn', 'lcdn-201', 'lcdn201'],
     carrera: 'Licenciatura en Ciencia de Datos para los Negocios',
     sheetId: '1kIOvRJAPlZmt2Zi4tsL8VT93uR3iPJidIrfUMHq3AKY',
     gid: '0',
@@ -147,43 +147,39 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
     badgeLabel: '6 Alumnos LCDN 201 Oficiales',
     colorScheme: 'emerald',
     classDates: [
-      '2026-09-02',
       '2026-09-04',
-      '2026-09-09',
+      '2026-09-07',
       '2026-09-11',
-      '2026-09-16',
+      '2026-09-14',
       '2026-09-18',
-      '2026-09-23',
+      '2026-09-21',
       '2026-09-25',
-      '2026-09-30',
+      '2026-09-28',
       '2026-10-02',
-      '2026-10-07',
+      '2026-10-05',
       '2026-10-09',
-      '2026-10-14',
+      '2026-10-12',
       '2026-10-16',
-      '2026-10-17',
-      '2026-10-21',
+      '2026-10-19',
       '2026-10-23',
-      '2026-10-28',
+      '2026-10-26',
       '2026-10-30',
-      '2026-11-04',
-      '2026-11-06',
-      '2026-11-11',
+      '2026-11-06', // 2 nov inhábil
+      '2026-11-09',
       '2026-11-13',
-      '2026-11-18',
-      '2026-11-20',
-      '2026-11-25',
+      '2026-11-20', // 16 nov inhábil
+      '2026-11-23',
       '2026-11-27',
-      '2026-12-02',
+      '2026-11-30',
       '2026-12-04',
-      '2026-12-09',
+      '2026-12-07',
       '2026-12-11',
-      '2026-12-16',
-      '2026-12-18',
+      '2026-12-14',
+      '2026-12-18', // Cierre de semestre
     ],
   },
 
-  // 4. BASES DE DATOS NOSQL
+  // 4. BASES DE DATOS NOSQL (Martes y Jueves según horario oficial)
   {
     id: 'nosql',
     materia: 'Bases de Datos NOSQL',
@@ -198,7 +194,7 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
     docenteNombre: 'Dr. Adrian Silva',
     docenteId: 'DOC-UNRC-03',
     ciclo: '2026-2',
-    badgeLabel: '6 Alumnos LCDN 401 Oficiales',
+    badgeLabel: '7 Alumnos LCDN 401 Oficiales',
     colorScheme: 'emerald',
     classDates: [
       '2026-09-01',
@@ -215,8 +211,7 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
       '2026-10-08',
       '2026-10-13',
       '2026-10-15',
-      '2026-10-17',
-      '2026-10-20', // Hoy (Martes 20 oct)
+      '2026-10-20',
       '2026-10-22',
       '2026-10-27',
       '2026-10-29',
@@ -237,7 +232,7 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
     ],
   },
 
-  // 5. MATEMÁTICAS PARA LA ADMINISTRACIÓN (LAC)
+  // 5. MATEMÁTICAS PARA LA ADMINISTRACIÓN (LAC — Miércoles y Sábado según horario oficial)
   {
     id: 'lac_matematicas',
     materia: 'Matemáticas para la Administración',
@@ -267,32 +262,24 @@ export const OFFICIAL_GOOGLE_SHEETS_REGISTRY: CourseGoogleSheetConfig[] = [
       '2026-10-07',
       '2026-10-10',
       '2026-10-14',
-      '2026-10-16',
-      '2026-10-19',
+      '2026-10-17',
       '2026-10-21',
-      '2026-10-23',
-      '2026-10-26',
+      '2026-10-24',
       '2026-10-28',
-      '2026-10-30',
+      '2026-10-31',
       '2026-11-04',
-      '2026-11-06',
-      '2026-11-09',
+      '2026-11-07',
       '2026-11-11',
-      '2026-11-13',
+      '2026-11-14',
       '2026-11-18',
-      '2026-11-20',
-      '2026-11-23',
+      '2026-11-21',
       '2026-11-25',
-      '2026-11-27',
-      '2026-11-30',
+      '2026-11-28',
       '2026-12-02',
-      '2026-12-04',
-      '2026-12-07',
+      '2026-12-05',
       '2026-12-09',
-      '2026-12-11',
-      '2026-12-14',
-      '2026-12-16',
-      '2026-12-18',
+      '2026-12-12',
+      '2026-12-16', // Última sesión antes del cierre 18 dic
     ],
   },
 ];
@@ -1123,6 +1110,18 @@ export function seedLcdnStudentsSync(): void {
   const rawAlumnos = localStorage.getItem('unrc_alumnos');
   let alumnosList: Alumno[] = rawAlumnos ? JSON.parse(rawAlumnos) : [];
 
+  // Si ya existen alumnos reales (no sintéticos LCDN-2026-xxx) en cualquiera de los grupos LCDN,
+  // no sobreescribir ni contaminar el catálogo con datos ficticios de muestra.
+  const hasRealLcdn = alumnosList.some(
+    (a) =>
+      (a.grupo || '').toUpperCase().includes('PHLCDN') &&
+      !/^LCDN-2026-\d+$/i.test(a.matricula || '')
+  );
+  if (hasRealLcdn) {
+    localStorage.setItem('unrc_lcdn_students_v1_synced', 'true');
+    return;
+  }
+
   const lcdnStudents: Array<{
     matricula: string;
     nombre: string;
@@ -1752,17 +1751,97 @@ function doPost(e) {
 `;
 
 // ============================================================================
+// UTILIDADES DE NORMALIZACIÓN Y EMPAREJAMIENTO DE ALUMNOS (SUPABASE <-> SHEETS)
+// ============================================================================
+
+export function normalizeStudentNameForMatch(name?: string): string {
+  return (name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\bverenice\b/g, 'berenice')
+    .replace(/\bchristian\b/g, 'cristian')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function namesMatchStudent(nameA?: string, nameB?: string): boolean {
+  const a = normalizeStudentNameForMatch(nameA);
+  const b = normalizeStudentNameForMatch(nameB);
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+
+  const stopWords = new Set(['de', 'la', 'del', 'los', 'las', 'a', 'y']);
+  const tokensA = a.split(' ').filter((t) => t.length >= 3 && !stopWords.has(t));
+  const tokensB = b.split(' ').filter((t) => t.length >= 3 && !stopWords.has(t));
+  if (tokensA.length === 0 || tokensB.length === 0) return false;
+
+  const setB = new Set(tokensB);
+  const matches = tokensA.filter((t) => setB.has(t)).length;
+  const minLen = Math.min(tokensA.length, tokensB.length);
+  return matches >= Math.min(3, minLen) || (matches >= 2 && matches / minLen >= 0.65);
+}
+
+// Mapa de alias entre matrículas sintéticas de respaldo (LAC-2026-xxx / TUR-2026-xxx) y nombres oficiales
+const OFFICIAL_SHEET_SYNTHETIC_ALIASES: Array<{ syntheticMatricula: string; fullName: string }> = [
+  ...HOSPEDAJE_STUDENTS_OFFICIAL.map((s) => ({
+    syntheticMatricula: s.matricula,
+    fullName: `${s.nombre} ${s.apellidoPaterno} ${s.apellidoMaterno}`.trim(),
+  })),
+  ...LAC_STUDENTS_OFFICIAL.map((s) => ({
+    syntheticMatricula: s.matricula,
+    fullName: `${s.nombre} ${s.apellidoPaterno} ${s.apellidoMaterno}`.trim(),
+  })),
+];
+
+function recordBelongsToStudent(
+  record: { alumno_id?: string; alumno?: { id?: string; matricula?: string; nombre?: string; apellido_paterno?: string; apellido_materno?: string } },
+  student: { id: string; name: string; student_code: string }
+): boolean {
+  if (
+    record.alumno_id === student.id ||
+    record.alumno_id === student.student_code ||
+    record.alumno?.id === student.id ||
+    record.alumno?.matricula === student.student_code
+  ) {
+    return true;
+  }
+
+  if (record.alumno) {
+    const recFullName = `${record.alumno.nombre || ''} ${record.alumno.apellido_paterno || ''} ${record.alumno.apellido_materno || ''}`.trim();
+    if (recFullName && namesMatchStudent(student.name, recFullName)) {
+      return true;
+    }
+  }
+
+  // Cruzar registros sembrados con matrícula sintética (LAC-2026-xxx / TUR-2026-xxx) contra alumnos reales de Supabase
+  if (record.alumno_id && /^(LAC|TUR)-2026-\d+$/i.test(record.alumno_id)) {
+    const alias = OFFICIAL_SHEET_SYNTHETIC_ALIASES.find(
+      (x) => x.syntheticMatricula.toLowerCase() === record.alumno_id!.toLowerCase()
+    );
+    if (alias && namesMatchStudent(student.name, alias.fullName)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// ============================================================================
 // FUNCIONES Y TIPOS PARA GENERACIÓN DE RESPALDO SECUNDARIO EN HOJA DE CÁLCULO
 // ============================================================================
 
 export interface GroupMatrixItem {
   rawCode: string;
-  asistencia: 'A' | 'R' | 'F' | 'J';
+  asistencia: 'A' | 'R' | 'F' | 'J' | '';
   asistenciaLabel: string;
   participacion: 'AP' | 'RP' | 'REGULAR' | 'NINGUNA';
   participacionLabel: string;
+  participacionConteo: number;
   puntos: number;
   observaciones: string;
+  hasRecord: boolean;
 }
 
 export interface GroupMatrixRow {
@@ -1771,35 +1850,47 @@ export interface GroupMatrixRow {
   matricula: string;
   nombre: string;
   dates: Record<string, GroupMatrixItem>;
+  sesionesEvaluadas: number;
+  sesionesAsistidas: number;
   totalAsistencias: number;
   totalRetardos: number;
   totalFaltas: number;
   totalJustificados: number;
+  sesionesConParticipacion: number;
   totalParticipaciones: number;
   totalPuntos: number;
   porcentajeAsistencia: number;
+  porcentajeParticipacion: number;
 }
 
 export interface GroupMatrixSummary {
   totalStudents: number;
   totalDates: number;
+  totalSesionesConPaseLista: number;
   dates: string[];
   rows: GroupMatrixRow[];
   dateStats: Record<string, {
+    hasRollCall: boolean;
     presentes: number;
     retardos: number;
     faltas: number;
     justificados: number;
     participaciones: number;
+    sesionesConParticipacion: number;
     puntos: number;
     porcentaje: number;
   }>;
   promedioAsistenciaGlobal: number;
+  promedioParticipacionGlobal: number;
   totalPuntosGlobal: number;
 }
 
 /**
  * Calcula la matriz estructurada estilo Hoja de Cálculo oficial para cualquier grupo
+ * - Respeta fecha de cierre del ciclo (por defecto 2026-12-18)
+ * - Empareja alumnos por UUID, matrícula y nombre normalizado (Supabase <-> Google Sheets)
+ * - No infla fechas sin pase de lista como 'A'
+ * - Calcula horizontalmente % Asistencia y % Participación (sesiones con participación ÷ sesiones asistidas A/R)
  */
 export function generateGroupMatrixData(params: {
   students: Array<{ id: string; name: string; student_code: string }>;
@@ -1809,17 +1900,35 @@ export function generateGroupMatrixData(params: {
   courseId?: string;
   materia?: string;
   grupo?: string;
+  closingDate?: string;
 }): GroupMatrixSummary {
-  const { students, dates, asistencias, participaciones } = params;
+  const { students, asistencias, participaciones, closingDate = SEMESTER_CLOSING_DATE } = params;
+
+  // Filtrar fechas válidas hasta la fecha de cierre (18 de diciembre)
+  const dates = Array.from(
+    new Set(
+      params.dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= closingDate)
+    )
+  ).sort();
 
   const dateStats: GroupMatrixSummary['dateStats'] = {};
+  const dateHasRollCall: Record<string, boolean> = {};
+
   dates.forEach((d) => {
+    const anyForDate = students.some(
+      (st) =>
+        asistencias.some((a) => a.fecha === d && recordBelongsToStudent(a, st)) ||
+        participaciones.some((p) => p.fecha === d && recordBelongsToStudent(p, st))
+    );
+    dateHasRollCall[d] = anyForDate;
     dateStats[d] = {
+      hasRollCall: anyForDate,
       presentes: 0,
       retardos: 0,
       faltas: 0,
       justificados: 0,
       participaciones: 0,
+      sesionesConParticipacion: 0,
       puntos: 0,
       porcentaje: 0,
     };
@@ -1830,46 +1939,74 @@ export function generateGroupMatrixData(params: {
     let rCount = 0;
     let fCount = 0;
     let jCount = 0;
+    let sesionesConPart = 0;
     let partCount = 0;
     let puntosAcc = 0;
 
     const rowDates: Record<string, GroupMatrixItem> = {};
 
     dates.forEach((d) => {
-      const matchAtt = asistencias.find(
-        (a) =>
-          a.fecha === d &&
-          (a.alumno_id === st.id ||
-            a.alumno_id === st.student_code ||
-            a.alumno?.matricula === st.student_code)
+      // Buscar asistencia del alumno en esta fecha (priorizando el registro más reciente si hay duplicados)
+      const matchingAtts = asistencias.filter(
+        (a) => a.fecha === d && recordBelongsToStudent(a, st)
       );
+      const matchAtt = matchingAtts.length > 0 ? matchingAtts[0] : undefined;
 
-      const matchParts = participaciones.filter(
-        (p) =>
-          p.fecha === d &&
-          (p.alumno_id === st.id ||
-            p.alumno_id === st.student_code ||
-            p.alumno?.matricula === st.student_code)
-      );
+      // Buscar participaciones del alumno en esta fecha (deduplicadas por id)
+      const seenPartIds = new Set<string>();
+      const matchParts = participaciones.filter((p) => {
+        if (p.fecha !== d || !recordBelongsToStudent(p, st)) return false;
+        if (p.id && seenPartIds.has(p.id)) return false;
+        if (p.id) seenPartIds.add(p.id);
+        return true;
+      });
 
-      const stStatus: 'present' | 'late' | 'absent' | 'excused' =
-        matchAtt?.estado === 'A'
-          ? 'present'
-          : matchAtt?.estado === 'R'
-          ? 'late'
-          : matchAtt?.estado === 'J'
-          ? 'excused'
-          : matchAtt?.estado === 'F'
-          ? 'absent'
-          : 'present';
+      const hasRecord = Boolean(matchAtt || matchParts.length > 0);
+
+      if (!hasRecord && !dateHasRollCall[d]) {
+        // Fecha programada sin pase de lista todavía: dejar en blanco sin inflar como 'A' ni penalizar como 'F'
+        rowDates[d] = {
+          rawCode: '',
+          asistencia: '',
+          asistenciaLabel: 'Sin pase de lista',
+          participacion: 'NINGUNA',
+          participacionLabel: 'Sin Participación',
+          participacionConteo: 0,
+          puntos: 0,
+          observaciones: '',
+          hasRecord: false,
+        };
+        return;
+      }
+
+      let stStatus: 'present' | 'late' | 'absent' | 'excused';
+      if (matchAtt?.estado === 'A') {
+        stStatus = 'present';
+      } else if (matchAtt?.estado === 'R') {
+        stStatus = 'late';
+      } else if (matchAtt?.estado === 'J') {
+        stStatus = 'excused';
+      } else if (matchAtt?.estado === 'F') {
+        stStatus = 'absent';
+      } else if (matchParts.length > 0) {
+        // Si tuvo participación registrada sin registro explícito de asistencia, asistió
+        stStatus = 'present';
+      } else {
+        // Hubo pase de lista ese día para el grupo y este alumno no registró asistencia => Falta (F)
+        stStatus = 'absent';
+      }
 
       const stPartType: 'AP' | 'RP' | 'REGULAR' | 'NINGUNA' =
-        matchParts.length > 0 ? (matchParts[0].tipo as any) : 'NINGUNA';
+        matchParts.length > 0
+          ? matchParts.some((p) => p.tipo === 'AP')
+            ? 'AP'
+            : matchParts.some((p) => p.tipo === 'REGULAR')
+            ? 'REGULAR'
+            : 'RP'
+          : 'NINGUNA';
 
       const isDouble = matchParts.length >= 2;
-      const rawCode = matchAtt
-        ? encodeRecordToSheetCode(stStatus, stPartType, isDouble)
-        : 'A';
+      const rawCode = encodeRecordToSheetCode(stStatus, stPartType, isDouble);
 
       const dayPoints = matchParts.reduce((sum, p) => sum + (p.puntos || 0), 0);
       const dayObs = matchParts.map((p) => p.observaciones).filter(Boolean).join('; ') || matchAtt?.observaciones || '';
@@ -1885,14 +2022,20 @@ export function generateGroupMatrixData(params: {
         participacion: stPartType,
         participacionLabel:
           stPartType === 'AP'
-            ? 'Excelente (+10 pts)'
+            ? isDouble
+              ? 'Doble Participación (+20 pts)'
+              : 'Excelente (+10 pts)'
             : stPartType === 'REGULAR'
             ? 'Buena (+7.5 pts)'
             : stPartType === 'RP'
-            ? 'Mínima (+5 pts)'
+            ? isDouble
+              ? 'Doble Participación c/Retardo (+10 pts)'
+              : 'Mínima (+5 pts)'
             : 'Sin Participación',
+        participacionConteo: matchParts.length,
         puntos: dayPoints,
         observaciones: dayObs,
+        hasRecord: true,
       };
 
       if (astCode === 'A') {
@@ -1910,16 +2053,27 @@ export function generateGroupMatrixData(params: {
       }
 
       if (matchParts.length > 0) {
+        sesionesConPart++;
         partCount += matchParts.length;
+        dateStats[d].sesionesConParticipacion++;
         dateStats[d].participaciones += matchParts.length;
         dateStats[d].puntos += dayPoints;
       }
       puntosAcc += dayPoints;
     });
 
-    const evaluatedDays = Math.max(1, dates.length);
+    const sesionesEvaluadas = aCount + rCount + fCount + jCount;
+    const sesionesAsistidas = aCount + rCount;
     const effectiveAtt = aCount + rCount * 0.8 + jCount * 1.0;
-    const pct = Math.min(100, Math.round((effectiveAtt / evaluatedDays) * 100));
+    const pctAsist =
+      sesionesEvaluadas > 0
+        ? Math.min(100, Math.round((effectiveAtt / sesionesEvaluadas) * 1000) / 10)
+        : 0;
+    // Fórmula oficial acordada: Sesiones con participación (Ap/App/Rp/Rpp) ÷ sesiones asistidas (A/R)
+    const pctPart =
+      sesionesAsistidas > 0
+        ? Math.min(100, Math.round((sesionesConPart / sesionesAsistidas) * 1000) / 10)
+        : 0;
 
     return {
       num: idx + 1,
@@ -1927,40 +2081,614 @@ export function generateGroupMatrixData(params: {
       matricula: st.student_code,
       nombre: st.name,
       dates: rowDates,
+      sesionesEvaluadas,
+      sesionesAsistidas,
       totalAsistencias: aCount,
       totalRetardos: rCount,
       totalFaltas: fCount,
       totalJustificados: jCount,
+      sesionesConParticipacion: sesionesConPart,
       totalParticipaciones: partCount,
       totalPuntos: puntosAcc,
-      porcentajeAsistencia: pct,
+      porcentajeAsistencia: pctAsist,
+      porcentajeParticipacion: pctPart,
     };
   });
 
-  // Calcular porcentajes diarios
+  // Calcular porcentajes diarios solo sobre fechas con pase de lista
+  let totalSesionesConPaseLista = 0;
   dates.forEach((d) => {
-    const totalPossible = Math.max(1, students.length);
-    const effective = dateStats[d].presentes + dateStats[d].retardos * 0.8 + dateStats[d].justificados;
-    dateStats[d].porcentaje = Math.min(100, Math.round((effective / totalPossible) * 100));
+    if (dateStats[d].hasRollCall) {
+      totalSesionesConPaseLista++;
+      const totalPossible = Math.max(1, students.length);
+      const effective = dateStats[d].presentes + dateStats[d].retardos * 0.8 + dateStats[d].justificados;
+      dateStats[d].porcentaje = Math.min(100, Math.round((effective / totalPossible) * 1000) / 10);
+    }
   });
 
-  const totalPossibleAll = Math.max(1, rows.length);
-  const avgPct = Math.round(rows.reduce((sum, r) => sum + r.porcentajeAsistencia, 0) / totalPossibleAll);
+  const rowsEvaluadas = rows.filter((r) => r.sesionesEvaluadas > 0);
+  const avgPctAsist =
+    rowsEvaluadas.length > 0
+      ? Math.round((rowsEvaluadas.reduce((sum, r) => sum + r.porcentajeAsistencia, 0) / rowsEvaluadas.length) * 10) / 10
+      : 0;
+
+  const rowsConAsist = rows.filter((r) => r.sesionesAsistidas > 0);
+  const avgPctPart =
+    rowsConAsist.length > 0
+      ? Math.round((rowsConAsist.reduce((sum, r) => sum + r.porcentajeParticipacion, 0) / rowsConAsist.length) * 10) / 10
+      : 0;
+
   const totalPoints = rows.reduce((sum, r) => sum + r.totalPuntos, 0);
 
   return {
     totalStudents: students.length,
     totalDates: dates.length,
+    totalSesionesConPaseLista,
     dates,
     rows,
     dateStats,
-    promedioAsistenciaGlobal: avgPct,
+    promedioAsistenciaGlobal: avgPctAsist,
+    promedioParticipacionGlobal: avgPctPart,
     totalPuntosGlobal: totalPoints,
   };
 }
 
 /**
+ * Convierte índice 0-based de columna a letra de hoja de cálculo (0 -> A, 25 -> Z, 26 -> AA)
+ */
+function colIndexToLetter(colIdx: number): string {
+  let letter = '';
+  let n = colIdx + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letter;
+}
+
+/**
+ * Construye una hoja XLSX compatible al 100% con Google Sheets para una materia
+ * Incluye letras oficiales UNRC (A, Ap, App, R, Rp, Rpp, F, J) y fórmulas dinámicas horizontales
+ * para % Asistencia y % Participación (sesiones con participación ÷ sesiones asistidas A/R).
+ */
+export function buildCourseGoogleSheetWorksheet(params: {
+  courseMateria: string;
+  courseGrupo: string;
+  carrera?: string;
+  docenteNombre?: string;
+  ciclo?: string;
+  horarioResumen?: string;
+  closingDate?: string;
+  matrix: GroupMatrixSummary;
+}): XLSX.WorkSheet {
+  const {
+    courseMateria,
+    courseGrupo,
+    carrera = 'Licenciatura Oficial UNRC',
+    docenteNombre = 'Dr. Adrian Silva',
+    ciclo = '2026-2',
+    horarioResumen = '',
+    closingDate = SEMESTER_CLOSING_DATE,
+    matrix,
+  } = params;
+
+  const dates = matrix.dates;
+  const firstDateColIdx = 3; // Col D (0=A No, 1=B Matricula, 2=C Nombre)
+  const lastDateColIdx = firstDateColIdx + dates.length - 1;
+  const firstDateCol = colIndexToLetter(firstDateColIdx);
+  const lastDateCol = colIndexToLetter(Math.max(firstDateColIdx, lastDateColIdx));
+
+  const asistColIdx = firstDateColIdx + dates.length;
+  const retColIdx = asistColIdx + 1;
+  const justColIdx = asistColIdx + 2;
+  const faltColIdx = asistColIdx + 3;
+  const evalColIdx = asistColIdx + 4;
+  const sesPartColIdx = asistColIdx + 5;
+  const totPartColIdx = asistColIdx + 6;
+  const pctAsistColIdx = asistColIdx + 7;
+  const pctPartColIdx = asistColIdx + 8;
+
+  const asistCol = colIndexToLetter(asistColIdx);
+  const retCol = colIndexToLetter(retColIdx);
+  const justCol = colIndexToLetter(justColIdx);
+  const faltCol = colIndexToLetter(faltColIdx);
+  const evalCol = colIndexToLetter(evalColIdx);
+  const sesPartCol = colIndexToLetter(sesPartColIdx);
+  const totPartCol = colIndexToLetter(totPartColIdx);
+  const pctAsistCol = colIndexToLetter(pctAsistColIdx);
+  const pctPartCol = colIndexToLetter(pctPartColIdx);
+
+  const periodLabel =
+    dates.length > 0
+      ? `${formatDateColumnLabel(dates[0])} al ${formatDateColumnLabel(closingDate)} (Cierre ${closingDate})`
+      : `Inicio de ciclo al ${closingDate}`;
+
+  const sheetData: any[][] = [
+    ['UNIVERSIDAD NACIONAL ROSARIO CASTELLANOS (UNRC) — CAMPUS TIJUANA'],
+    ['REPORTE OFICIAL DE ASISTENCIA Y PARTICIPACIÓN PARA GOOGLE SHEETS'],
+    [
+      `Materia: ${courseMateria}`,
+      `Grupo: ${courseGrupo}`,
+      `Carrera: ${carrera}`,
+      `Docente: ${docenteNombre}`,
+      `Ciclo: ${ciclo}`,
+      `Periodo: ${periodLabel}`,
+      ...(horarioResumen ? [`Horario: ${horarioResumen}`] : []),
+    ],
+    [
+      'Simbología UNRC: A = Asistencia | Ap = Asistencia + 1 Part. | App = Asistencia + 2 Part. | R = Retardo (0.8) | Rp/Rpp = Retardo + Part. | J = Justificado | F = Falta | Celda vacía = Sin pase de lista',
+    ],
+    [
+      'No.',
+      'Matrícula',
+      'Nombre del Alumno',
+      ...dates.map((d) => formatDateColumnLabel(d)),
+      'Asist. (A)',
+      'Ret. (R)',
+      'Just. (J)',
+      'Faltas (F)',
+      'Sesiones Eval.',
+      'Sesiones c/Part.',
+      'Total Part.',
+      '% Asistencia',
+      '% Participación',
+    ],
+  ];
+
+  const firstStudentExcelRow = 6; // 1-indexed row where student #1 begins
+
+  matrix.rows.forEach((r) => {
+    sheetData.push([
+      r.num,
+      r.matricula,
+      r.nombre,
+      ...dates.map((d) => r.dates[d]?.rawCode ?? ''),
+      r.totalAsistencias,
+      r.totalRetardos,
+      r.totalJustificados,
+      r.totalFaltas,
+      r.sesionesEvaluadas,
+      r.sesionesConParticipacion,
+      r.totalParticipaciones,
+      r.porcentajeAsistencia / 100,
+      r.porcentajeParticipacion / 100,
+    ]);
+  });
+
+  // Fila de totales/promedios del grupo
+  const lastStudentExcelRow = firstStudentExcelRow + matrix.rows.length - 1;
+  const totalsExcelRow = lastStudentExcelRow + 1;
+
+  sheetData.push([
+    '',
+    'TOTALES / PROMEDIO',
+    `Total Alumnos: ${matrix.totalStudents} (${matrix.totalSesionesConPaseLista} sesiones c/lista)`,
+    ...dates.map((d) =>
+      matrix.dateStats[d]?.hasRollCall
+        ? `${matrix.dateStats[d].presentes}A/${matrix.dateStats[d].retardos}R/${matrix.dateStats[d].faltas}F`
+        : ''
+    ),
+    matrix.rows.reduce((s, r) => s + r.totalAsistencias, 0),
+    matrix.rows.reduce((s, r) => s + r.totalRetardos, 0),
+    matrix.rows.reduce((s, r) => s + r.totalJustificados, 0),
+    matrix.rows.reduce((s, r) => s + r.totalFaltas, 0),
+    matrix.totalSesionesConPaseLista,
+    matrix.rows.reduce((s, r) => s + r.sesionesConParticipacion, 0),
+    matrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0),
+    matrix.promedioAsistenciaGlobal / 100,
+    matrix.promedioParticipacionGlobal / 100,
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+  // Inyectar fórmulas dinámicas compatibles con Excel y Google Sheets por cada alumno
+  if (dates.length > 0 && matrix.rows.length > 0) {
+    matrix.rows.forEach((r, idx) => {
+      const rowNum = firstStudentExcelRow + idx;
+      const range = `${firstDateCol}${rowNum}:${lastDateCol}${rowNum}`;
+
+      ws[`${asistCol}${rowNum}`] = { t: 'n', v: r.totalAsistencias, f: `COUNTIF(${range},"A*")` };
+      ws[`${retCol}${rowNum}`] = { t: 'n', v: r.totalRetardos, f: `COUNTIF(${range},"R*")` };
+      ws[`${justCol}${rowNum}`] = { t: 'n', v: r.totalJustificados, f: `COUNTIF(${range},"J")` };
+      ws[`${faltCol}${rowNum}`] = { t: 'n', v: r.totalFaltas, f: `COUNTIF(${range},"F")` };
+      ws[`${evalCol}${rowNum}`] = { t: 'n', v: r.sesionesEvaluadas, f: `COUNTA(${range})` };
+      ws[`${sesPartCol}${rowNum}`] = { t: 'n', v: r.sesionesConParticipacion, f: `COUNTIF(${range},"*p*")` };
+      ws[`${totPartCol}${rowNum}`] = {
+        t: 'n',
+        v: r.totalParticipaciones,
+        f: `COUNTIF(${range},"*p*")+COUNTIF(${range},"*pp")`,
+      };
+      ws[`${pctAsistCol}${rowNum}`] = {
+        t: 'n',
+        v: r.porcentajeAsistencia / 100,
+        f: `IF(${evalCol}${rowNum}>0,(${asistCol}${rowNum}+${retCol}${rowNum}*0.8+${justCol}${rowNum})/${evalCol}${rowNum},0)`,
+        z: '0.0%',
+      };
+      ws[`${pctPartCol}${rowNum}`] = {
+        t: 'n',
+        v: r.porcentajeParticipacion / 100,
+        f: `IF((${asistCol}${rowNum}+${retCol}${rowNum})>0,${sesPartCol}${rowNum}/(${asistCol}${rowNum}+${retCol}${rowNum}),0)`,
+        z: '0.0%',
+      };
+    });
+
+    // Fórmulas de totales/promedios en la última fila
+    ws[`${asistCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.rows.reduce((s, r) => s + r.totalAsistencias, 0),
+      f: `SUM(${asistCol}${firstStudentExcelRow}:${asistCol}${lastStudentExcelRow})`,
+    };
+    ws[`${retCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.rows.reduce((s, r) => s + r.totalRetardos, 0),
+      f: `SUM(${retCol}${firstStudentExcelRow}:${retCol}${lastStudentExcelRow})`,
+    };
+    ws[`${justCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.rows.reduce((s, r) => s + r.totalJustificados, 0),
+      f: `SUM(${justCol}${firstStudentExcelRow}:${justCol}${lastStudentExcelRow})`,
+    };
+    ws[`${faltCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.rows.reduce((s, r) => s + r.totalFaltas, 0),
+      f: `SUM(${faltCol}${firstStudentExcelRow}:${faltCol}${lastStudentExcelRow})`,
+    };
+    ws[`${sesPartCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.rows.reduce((s, r) => s + r.sesionesConParticipacion, 0),
+      f: `SUM(${sesPartCol}${firstStudentExcelRow}:${sesPartCol}${lastStudentExcelRow})`,
+    };
+    ws[`${totPartCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0),
+      f: `SUM(${totPartCol}${firstStudentExcelRow}:${totPartCol}${lastStudentExcelRow})`,
+    };
+    ws[`${pctAsistCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.promedioAsistenciaGlobal / 100,
+      f: `IFERROR(AVERAGE(${pctAsistCol}${firstStudentExcelRow}:${pctAsistCol}${lastStudentExcelRow}),0)`,
+      z: '0.0%',
+    };
+    ws[`${pctPartCol}${totalsExcelRow}`] = {
+      t: 'n',
+      v: matrix.promedioParticipacionGlobal / 100,
+      f: `IFERROR(AVERAGE(${pctPartCol}${firstStudentExcelRow}:${pctPartCol}${lastStudentExcelRow}),0)`,
+      z: '0.0%',
+    };
+  }
+
+  // Ancho de columnas legible en Google Sheets y Excel
+  ws['!cols'] = [
+    { wch: 5 },  // No.
+    { wch: 16 }, // Matrícula
+    { wch: 36 }, // Nombre
+    ...dates.map(() => ({ wch: 9 })),
+    { wch: 11 }, // Asist
+    { wch: 9 },  // Ret
+    { wch: 9 },  // Just
+    { wch: 10 }, // Faltas
+    { wch: 13 }, // Sesiones Eval
+    { wch: 15 }, // Sesiones c/Part
+    { wch: 11 }, // Total Part
+    { wch: 14 }, // % Asistencia
+    { wch: 16 }, // % Participación
+  ];
+
+  return ws;
+}
+
+/**
+ * Genera el texto TSV (separado por tabulaciones) de toda la matriz horizontal de un grupo
+ * listo para copiar y pegar directamente (Ctrl+V) en una hoja de Google Sheets
+ */
+export function buildGoogleSheetsCopyableMatrixTSV(params: {
+  matrix: GroupMatrixSummary;
+}): string {
+  const { matrix } = params;
+  const header = [
+    'No.',
+    'Matrícula',
+    'Nombre del Alumno',
+    ...matrix.dates.map((d) => formatDateColumnLabel(d)),
+    'Asist. (A)',
+    'Ret. (R)',
+    'Just. (J)',
+    'Faltas (F)',
+    'Sesiones Eval.',
+    'Sesiones c/Part.',
+    'Total Part.',
+    '% Asistencia',
+    '% Participación',
+  ];
+
+  const lines = [header.join('\t')];
+  matrix.rows.forEach((r) => {
+    lines.push(
+      [
+        r.num,
+        r.matricula,
+        r.nombre,
+        ...matrix.dates.map((d) => r.dates[d]?.rawCode ?? ''),
+        r.totalAsistencias,
+        r.totalRetardos,
+        r.totalJustificados,
+        r.totalFaltas,
+        r.sesionesEvaluadas,
+        r.sesionesConParticipacion,
+        r.totalParticipaciones,
+        `${r.porcentajeAsistencia.toFixed(1)}%`,
+        `${r.porcentajeParticipacion.toFixed(1)}%`,
+      ].join('\t')
+    );
+  });
+
+  return lines.join('\n');
+}
+
+/**
+ * Genera y descarga un libro .xlsx CONSOLIDADO con TODAS las materias impartidas (1 pestaña por materia + Resumen General),
+ * desde el inicio del ciclo hasta el 18 de diciembre, con letras UNRC y fórmulas horizontales de % Asistencia y % Participación,
+ * listo para subir/importar directamente a Google Sheets.
+ */
+export function exportAllCoursesGoogleSheetsWorkbook(params: {
+  allAlumnos: Alumno[];
+  allAsistencias: Asistencia[];
+  allParticipaciones: Participacion[];
+  closingDate?: string;
+  docenteNombre?: string;
+  ciclo?: string;
+}): {
+  filename: string;
+  coursesExported: number;
+  totalStudents: number;
+  totalSessionsWithRollCall: number;
+} {
+  const {
+    allAlumnos,
+    allAsistencias,
+    allParticipaciones,
+    closingDate = SEMESTER_CLOSING_DATE,
+    docenteNombre = 'Dr. Adrian Silva',
+    ciclo = '2026-2',
+  } = params;
+
+  const wb = XLSX.utils.book_new();
+  const norm = (s?: string) =>
+    (s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+
+  const courseHorarios: Record<string, string> = {
+    lac_matematicas: 'Miércoles 07:00-09:00 (Presencial) | Sábado 09:00-11:00 (En línea)',
+    hospedaje: 'Miércoles 09:00-11:00 (Presencial) | Sábado 07:00-09:00 (En línea)',
+    ciencia_datos: 'Lunes 07:00-09:00 (En línea) | Viernes 07:00-09:00 (Presencial)',
+    estructura_datos: 'Martes 07:00-09:00 (En línea) | Jueves 07:00-09:00 (Presencial)',
+    nosql: 'Martes 09:00-11:00 (En línea) | Jueves 09:00-11:00 (Presencial)',
+  };
+
+  const tabNames: Record<string, string> = {
+    lac_matematicas: '1. Matematicas PHLAC-203',
+    hospedaje: '2. Hospedaje PHLTUR-201',
+    ciencia_datos: '3. Prog Ciencia PHLCDN-201',
+    estructura_datos: '4. Est Datos PHLCDN-301',
+    nosql: '5. BD NoSQL PHLCDN-401',
+  };
+
+  const orderedIds = ['lac_matematicas', 'hospedaje', 'ciencia_datos', 'estructura_datos', 'nosql'];
+  const orderedCourses = orderedIds
+    .map((id) => OFFICIAL_GOOGLE_SHEETS_REGISTRY.find((c) => c.id === id))
+    .filter((c): c is CourseGoogleSheetConfig => Boolean(c));
+
+  const summaryRows: any[][] = [
+    ['UNIVERSIDAD NACIONAL ROSARIO CASTELLANOS (UNRC) — CAMPUS TIJUANA'],
+    ['REPORTE CONSOLIDADO DE ASISTENCIAS Y PARTICIPACIONES — TODAS LAS MATERIAS'],
+    [`Docente Titular: ${docenteNombre}`, `Ciclo Escolar: ${ciclo}`, `Corte hasta: ${closingDate} (18 de diciembre)`, `Emitido: ${new Date().toLocaleString('es-MX')}`],
+    [],
+    [
+      'No.',
+      'Materia / Asignatura',
+      'Grupo',
+      'Carrera',
+      'Horario Oficial',
+      'Alumnos',
+      'Sesiones Programadas (al 18 Dic)',
+      'Sesiones c/Pase de Lista',
+      'Promedio % Asistencia',
+      'Promedio % Participación',
+      'Total Participaciones',
+      'Pestaña del Libro',
+    ],
+  ];
+
+  const courseSheetsToAppend: Array<{ name: string; ws: XLSX.WorkSheet }> = [];
+  let grandTotalStudents = 0;
+  let grandTotalSessions = 0;
+
+  orderedCourses.forEach((config, cIdx) => {
+    const grpNorm = norm(config.grupo);
+
+    // 1. Filtrar alumnos reales del grupo (excluyendo registros sintéticos duplicados cuando ya existe el alumno real)
+    const rawGroupAlumnos = allAlumnos.filter((a) => {
+      const ag = norm(a.grupo);
+      if (ag === grpNorm) return true;
+      return config.grupoKeywords.some((k) => ag.includes(norm(k)));
+    });
+
+    const realAlumnos = rawGroupAlumnos.filter(
+      (a) => !/^(LAC|TUR|LCDN)-2026-\d+$/i.test(a.matricula || '')
+    );
+    const syntheticAlumnos = rawGroupAlumnos.filter((a) =>
+      /^(LAC|TUR|LCDN)-2026-\d+$/i.test(a.matricula || '')
+    );
+
+    const studentsList: Array<{ id: string; name: string; student_code: string }> = [];
+    const pushIfNotDuplicate = (st: { id: string; name: string; student_code: string }) => {
+      const already = studentsList.some(
+        (existing) =>
+          existing.student_code === st.student_code || namesMatchStudent(existing.name, st.name)
+      );
+      if (!already) studentsList.push(st);
+    };
+
+    realAlumnos.forEach((a) =>
+      pushIfNotDuplicate({
+        id: a.id,
+        name: `${a.nombre} ${a.apellido_paterno} ${a.apellido_materno || ''}`.trim(),
+        student_code: a.matricula,
+      })
+    );
+
+    // Agregar respaldos oficiales únicamente si faltan alumnos (e.g., Jessica Lizeth Mata Bautista en LAC)
+    if (config.id === 'lac_matematicas') {
+      LAC_STUDENTS_OFFICIAL.forEach((s) =>
+        pushIfNotDuplicate({
+          id: `al-lac-${s.matricula.toLowerCase()}`,
+          name: `${s.nombre} ${s.apellidoPaterno} ${s.apellidoMaterno}`.trim(),
+          student_code: s.matricula,
+        })
+      );
+    } else if (config.id === 'hospedaje') {
+      HOSPEDAJE_STUDENTS_OFFICIAL.forEach((s) =>
+        pushIfNotDuplicate({
+          id: `al-tur-${s.matricula.toLowerCase()}`,
+          name: `${s.nombre} ${s.apellidoPaterno} ${s.apellidoMaterno}`.trim(),
+          student_code: s.matricula,
+        })
+      );
+    } else if (studentsList.length === 0) {
+      syntheticAlumnos.forEach((a) =>
+        pushIfNotDuplicate({
+          id: a.id,
+          name: `${a.nombre} ${a.apellido_paterno} ${a.apellido_materno || ''}`.trim(),
+          student_code: a.matricula,
+        })
+      );
+    }
+
+    studentsList.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+    // 2. Filtrar asistencias y participaciones correspondientes a esta materia/grupo
+    const belongsToCourse = (rec: { materia?: string; grupo_id?: string; curso_id?: string; alumno_id?: string; alumno?: any }) => {
+      const rm = norm(rec.materia);
+      const rg = norm(rec.grupo_id);
+      const rc = norm(rec.curso_id);
+
+      if (rg && (rg === grpNorm || config.grupoKeywords.some((k) => rg.includes(norm(k))))) return true;
+      if (rc && (rc.includes(norm(config.id)) || config.grupoKeywords.some((k) => rc.includes(norm(k))))) return true;
+      if (rm && config.materiaKeywords.some((k) => rm.includes(norm(k)))) return true;
+
+      // Si coincide el alumno y el registro no pertenece explícitamente a otra materia
+      const matchesStudent = studentsList.some((st) => recordBelongsToStudent(rec, st));
+      if (matchesStudent && !rm && !rg && !rc) return true;
+      return false;
+    };
+
+    const courseAsistencias = allAsistencias.filter((a) => a.fecha <= closingDate && belongsToCourse(a));
+    const courseParticipaciones = allParticipaciones.filter((p) => p.fecha <= closingDate && belongsToCourse(p));
+
+    // 3. Unir fechas programadas (hasta 18 dic) con cualquier fecha real con pase de lista (hasta 18 dic)
+    const datesSet = new Set<string>(config.classDates.filter((d) => d <= closingDate));
+    courseAsistencias.forEach((a) => {
+      if (a.fecha && a.fecha <= closingDate) datesSet.add(a.fecha);
+    });
+    courseParticipaciones.forEach((p) => {
+      if (p.fecha && p.fecha <= closingDate) datesSet.add(p.fecha);
+    });
+
+    const matrix = generateGroupMatrixData({
+      students: studentsList,
+      dates: Array.from(datesSet).sort(),
+      asistencias: courseAsistencias,
+      participaciones: courseParticipaciones,
+      courseId: config.id,
+      materia: config.materia,
+      grupo: config.grupo,
+      closingDate,
+    });
+
+    const tabName = tabNames[config.id] || config.grupo.slice(0, 31);
+    const ws = buildCourseGoogleSheetWorksheet({
+      courseMateria: config.materia,
+      courseGrupo: config.grupo,
+      carrera: config.carrera,
+      docenteNombre,
+      ciclo,
+      horarioResumen: courseHorarios[config.id] || '',
+      closingDate,
+      matrix,
+    });
+
+    courseSheetsToAppend.push({ name: tabName, ws });
+    grandTotalStudents += matrix.totalStudents;
+    grandTotalSessions += matrix.totalSesionesConPaseLista;
+
+    summaryRows.push([
+      cIdx + 1,
+      config.materia,
+      config.grupo,
+      config.carrera,
+      courseHorarios[config.id] || '',
+      matrix.totalStudents,
+      matrix.totalDates,
+      matrix.totalSesionesConPaseLista,
+      `${matrix.promedioAsistenciaGlobal.toFixed(1)}%`,
+      `${matrix.promedioParticipacionGlobal.toFixed(1)}%`,
+      matrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0),
+      tabName,
+    ]);
+  });
+
+  summaryRows.push([]);
+  summaryRows.push(['GLOSARIO DE SIMBOLOGÍA Y FÓRMULAS OFICIALES UNRC']);
+  summaryRows.push(['A', 'Asistencia / Presente (valor 1.0 en % Asistencia)']);
+  summaryRows.push(['Ap', 'Asistencia + 1 Participación destacada (+10 pts)']);
+  summaryRows.push(['App', 'Asistencia + Doble Participación destacada (+20 pts)']);
+  summaryRows.push(['R', 'Retardo (valor 0.8 en % Asistencia)']);
+  summaryRows.push(['Rp', 'Retardo + 1 Participación (+5 pts)']);
+  summaryRows.push(['Rpp', 'Retardo + Doble Participación (+10 pts)']);
+  summaryRows.push(['J', 'Justificado oficial (valor 1.0 en % Asistencia)']);
+  summaryRows.push(['F', 'Falta / Inasistencia']);
+  summaryRows.push(['% Asistencia', '= (Asistencias A + Retardos R * 0.8 + Justificados J) ÷ Sesiones Evaluadas con pase de lista']);
+  summaryRows.push(['% Participación', '= Sesiones con participación (Ap/App/Rp/Rpp) ÷ Sesiones asistidas por el alumno (A + R)']);
+
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSummary['!cols'] = [
+    { wch: 6 },
+    { wch: 38 },
+    { wch: 18 },
+    { wch: 42 },
+    { wch: 52 },
+    { wch: 10 },
+    { wch: 24 },
+    { wch: 22 },
+    { wch: 20 },
+    { wch: 22 },
+    { wch: 20 },
+    { wch: 28 },
+  ];
+
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Resumen General');
+  courseSheetsToAppend.forEach(({ name, ws }) => {
+    XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+  });
+
+  const filename = `Reporte_GoogleSheets_UNRC_Todas_Materias_hasta_${closingDate}.xlsx`;
+  XLSX.writeFile(wb, filename);
+
+  return {
+    filename,
+    coursesExported: courseSheetsToAppend.length,
+    totalStudents: grandTotalStudents,
+    totalSessionsWithRollCall: grandTotalSessions,
+  };
+}
+
+/**
  * Genera y descarga el libro de Excel oficial (.xlsx) de Respaldo Secundario para cualquier grupo
+ * Compatible directamente con Google Sheets con fórmulas horizontales de % Asistencia y % Participación.
  */
 export function exportGroupSecondaryBackupExcel(params: {
   courseMateria: string;
@@ -1972,6 +2700,7 @@ export function exportGroupSecondaryBackupExcel(params: {
   dates: string[];
   asistencias: Asistencia[];
   participaciones: Participacion[];
+  closingDate?: string;
 }): void {
   const {
     courseMateria,
@@ -1983,77 +2712,29 @@ export function exportGroupSecondaryBackupExcel(params: {
     dates,
     asistencias,
     participaciones,
+    closingDate = SEMESTER_CLOSING_DATE,
   } = params;
 
-  const matrix = generateGroupMatrixData({ students, dates, asistencias, participaciones });
-
-  // 1. Hoja Matriz Sábana de Asistencias y Participaciones
-  const sheet1Data: any[] = [
-    ['UNIVERSIDAD NACIONAL ROSARIO CASTELLANOS (UNRC)'],
-    ['RESPALDO SECUNDARIO OFICIAL DE ASISTENCIAS Y PARTICIPACIONES'],
-    [
-      `Asignatura: ${courseMateria}`,
-      `Grupo: ${courseGrupo}`,
-      `Carrera: ${carrera}`,
-      `Docente: ${docenteNombre}`,
-      `Ciclo: ${ciclo}`,
-      `Fecha Emisión: ${new Date().toLocaleDateString('es-MX')}`,
-    ],
-    [], // fila vacía de separación
-  ];
-
-  // Encabezados de tabla
-  const headerRow: string[] = [
-    'No.',
-    'Matrícula',
-    'Nombre del Alumno',
-    ...dates.map((d) => formatDateColumnLabel(d)),
-    'Total Asistencias (A)',
-    'Total Retardos (R)',
-    'Total Faltas (F)',
-    'Total Justificados (J)',
-    'Total Participaciones',
-    'Puntos Acumulados (pts)',
-    '% Asistencia Final',
-  ];
-  sheet1Data.push(headerRow);
-
-  // Renglones de alumnos
-  matrix.rows.forEach((r) => {
-    const rowVals: any[] = [
-      r.num,
-      r.matricula,
-      r.nombre,
-      ...dates.map((d) => r.dates[d]?.rawCode || 'A'),
-      r.totalAsistencias,
-      r.totalRetardos,
-      r.totalFaltas,
-      r.totalJustificados,
-      r.totalParticipaciones,
-      r.totalPuntos,
-      `${r.porcentajeAsistencia}%`,
-    ];
-    sheet1Data.push(rowVals);
+  const matrix = generateGroupMatrixData({
+    students,
+    dates,
+    asistencias,
+    participaciones,
+    closingDate,
   });
 
-  // Fila de resumen totales por columna
-  sheet1Data.push([]);
-  const totalsRow: any[] = [
-    '',
-    'TOTALES DEL DÍA',
-    'Presentes / Participantes:',
-    ...dates.map((d) => `${matrix.dateStats[d]?.presentes || 0} pres / ${matrix.dateStats[d]?.participaciones || 0} part`),
-    matrix.rows.reduce((s, r) => s + r.totalAsistencias, 0),
-    matrix.rows.reduce((s, r) => s + r.totalRetardos, 0),
-    matrix.rows.reduce((s, r) => s + r.totalFaltas, 0),
-    matrix.rows.reduce((s, r) => s + r.totalJustificados, 0),
-    matrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0),
-    matrix.totalPuntosGlobal,
-    `${matrix.promedioAsistenciaGlobal}% Promedio`,
-  ];
-  sheet1Data.push(totalsRow);
+  // 1. Hoja Matriz Sábana de Asistencias y Participaciones con fórmulas dinámicas para Google Sheets
+  const ws1 = buildCourseGoogleSheetWorksheet({
+    courseMateria,
+    courseGrupo,
+    carrera,
+    docenteNombre,
+    ciclo,
+    closingDate,
+    matrix,
+  });
 
-  // 2. Hoja Historial Detallado Fila por Fila (Matrícula, Nombre, Día, Asistencia, Participación)
+  // 2. Hoja Historial Detallado Fila por Fila (solo fechas con pase de lista)
   const sheet2Data: any[] = [
     [
       'No.',
@@ -2070,8 +2751,9 @@ export function exportGroupSecondaryBackupExcel(params: {
 
   let detailedCounter = 1;
   matrix.rows.forEach((st) => {
-    dates.forEach((d) => {
+    matrix.dates.forEach((d) => {
       const item = st.dates[d];
+      if (!item || !item.hasRecord) return;
       sheet2Data.push([
         detailedCounter++,
         st.matricula,
@@ -2095,29 +2777,33 @@ export function exportGroupSecondaryBackupExcel(params: {
     ['Carrera', carrera],
     ['Docente Titular', docenteNombre],
     ['Ciclo Escolar', ciclo],
+    ['Fecha de Cierre del Periodo', closingDate],
     ['Total Alumnos Matriculados', matrix.totalStudents],
-    ['Total Sesiones de Clase Evaluadas', matrix.totalDates],
-    ['Promedio Global de Asistencia', `${matrix.promedioAsistenciaGlobal}%`],
+    ['Total Sesiones Programadas (al 18 Dic)', matrix.totalDates],
+    ['Total Sesiones con Pase de Lista', matrix.totalSesionesConPaseLista],
+    ['Promedio Global de Asistencia', `${matrix.promedioAsistenciaGlobal.toFixed(1)}%`],
+    ['Promedio Global de Participación (sobre asistencias)', `${matrix.promedioParticipacionGlobal.toFixed(1)}%`],
     ['Total Participaciones Registradas', matrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0)],
     ['Total Puntos de Participación Acumulados', `${matrix.totalPuntosGlobal} pts`],
     ['Fecha de Generación del Respaldo', new Date().toLocaleString('es-MX')],
-    ['Plataforma de Generación', 'Portal Docente UNRC - Respaldo Secundario Oficial'],
+    ['Plataforma de Generación', 'Portal Docente UNRC - Reporte Google Sheets Oficial'],
     [],
-    ['GLOSARIO DE SIMBOLOGÍA OFICIAL UNRC'],
+    ['GLOSARIO DE SIMBOLOGÍA Y FÓRMULAS OFICIALES UNRC'],
     ['A', 'Asistencia / Presente'],
     ['Ap', 'Asistencia + 1 Participación Destacada (+10 pts)'],
     ['App', 'Asistencia + Doble Participación Destacada (+20 pts)'],
-    ['R', 'Retardo'],
+    ['R', 'Retardo (0.8 en % Asistencia)'],
     ['Rp', 'Retardo con Participación (+5 pts)'],
     ['Rpp', 'Retardo con Doble Participación (+10 pts)'],
     ['F', 'Falta / Inasistencia oficial'],
     ['J', 'Falta Justificada con comprobante médico/oficial'],
+    ['% Asistencia', '(A + R*0.8 + J) ÷ Sesiones Evaluadas'],
+    ['% Participación', 'Sesiones con participación (Ap/App/Rp/Rpp) ÷ Sesiones asistidas (A + R)'],
   ];
 
   // Construir Workbook
   const wb = XLSX.utils.book_new();
 
-  const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
   const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
   const ws3 = XLSX.utils.aoa_to_sheet(sheet3Data);
 
@@ -2127,7 +2813,7 @@ export function exportGroupSecondaryBackupExcel(params: {
 
   const cleanG = courseGrupo.replace(/[^a-zA-Z0-9]/g, '_');
   const cleanM = courseMateria.slice(0, 20).replace(/[^a-zA-Z0-9]/g, '_');
-  XLSX.writeFile(wb, `Respaldo_Secundario_${cleanG}_${cleanM}_2026.xlsx`);
+  XLSX.writeFile(wb, `Respaldo_GoogleSheets_${cleanG}_${cleanM}_al_${closingDate}.xlsx`);
 }
 
 /**
@@ -2140,31 +2826,47 @@ export function exportGroupSecondaryBackupCsv(params: {
   dates: string[];
   asistencias: Asistencia[];
   participaciones: Participacion[];
+  closingDate?: string;
 }): void {
-  const { courseMateria, courseGrupo, students, dates, asistencias, participaciones } = params;
-  const matrix = generateGroupMatrixData({ students, dates, asistencias, participaciones });
+  const { courseMateria, courseGrupo, students, dates, asistencias, participaciones, closingDate = SEMESTER_CLOSING_DATE } = params;
+  const matrix = generateGroupMatrixData({ students, dates, asistencias, participaciones, closingDate });
 
-  const headers = ['No', 'Matricula', 'Nombre', 'Dia_Fecha', 'Asistencia', 'Codigo_UNRC', 'Participacion', 'Puntos', 'Observaciones'];
+  const headers = [
+    'No',
+    'Matricula',
+    'Nombre',
+    ...matrix.dates.map((d) => formatDateColumnLabel(d)),
+    'Asist_A',
+    'Ret_R',
+    'Just_J',
+    'Faltas_F',
+    'Sesiones_Eval',
+    'Sesiones_Con_Part',
+    'Total_Part',
+    'Pct_Asistencia',
+    'Pct_Participacion',
+  ];
   const lines: string[] = [headers.join(',')];
 
-  let counter = 1;
   matrix.rows.forEach((st) => {
-    dates.forEach((d) => {
-      const item = st.dates[d];
-      const safeName = `"${st.nombre.replace(/"/g, '""')}"`;
-      const safeObs = `"${(item.observaciones || '').replace(/"/g, '""')}"`;
-      lines.push([
-        counter++,
+    const safeName = `"${st.nombre.replace(/"/g, '""')}"`;
+    lines.push(
+      [
+        st.num,
         st.matricula,
         safeName,
-        d,
-        item.asistenciaLabel,
-        item.rawCode,
-        `"${item.participacionLabel}"`,
-        item.puntos,
-        safeObs,
-      ].join(','));
-    });
+        ...matrix.dates.map((d) => st.dates[d]?.rawCode ?? ''),
+        st.totalAsistencias,
+        st.totalRetardos,
+        st.totalJustificados,
+        st.totalFaltas,
+        st.sesionesEvaluadas,
+        st.sesionesConParticipacion,
+        st.totalParticipaciones,
+        `${st.porcentajeAsistencia.toFixed(1)}%`,
+        `${st.porcentajeParticipacion.toFixed(1)}%`,
+      ].join(',')
+    );
   });
 
   const csvContent = '\uFEFF' + lines.join('\n');
@@ -2173,7 +2875,7 @@ export function exportGroupSecondaryBackupCsv(params: {
   const link = document.createElement('a');
   link.setAttribute('href', url);
   const cleanG = courseGrupo.replace(/[^a-zA-Z0-9]/g, '_');
-  link.setAttribute('download', `Respaldo_Secundario_${cleanG}_${courseMateria.slice(0, 15)}.csv`);
+  link.setAttribute('download', `Reporte_GoogleSheets_${cleanG}_${courseMateria.slice(0, 15)}_al_${closingDate}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
