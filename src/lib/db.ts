@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getTijuanaDateString, getTijuanaTimeString } from './tijuanaTime';
-import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync } from './googleSheetsSync';
+import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync, namesMatchStudent } from './googleSheetsSync';
 
 // User Roles
 export type UserRole = 'alumno' | 'docente' | 'administrador';
@@ -2755,11 +2755,23 @@ export const db = {
       }
     }
 
-    // Unir con Supabase si existen registros remotos
+    // Unir con Supabase si existen registros remotos (paginado para soportar >1000 registros)
     if (supabase) {
       try {
-        const { data: supaAsist, error } = await supabase.from('asistencias').select('*');
-        if (!error && supaAsist && supaAsist.length > 0) {
+        const supaAsist: any[] = [];
+        let from = 0;
+        const pageSize = 1000;
+        while (true) {
+          const { data, error } = await supabase
+            .from('asistencias')
+            .select('*')
+            .range(from, from + pageSize - 1);
+          if (error || !data || data.length === 0) break;
+          supaAsist.push(...data);
+          if (data.length < pageSize) break;
+          from += pageSize;
+        }
+        if (supaAsist.length > 0) {
           supaAsist.forEach((sa: any) => {
             if (!list.some(la => la.id === sa.id || (la.alumno_id === sa.alumno_id && la.fecha === sa.fecha && la.hora === sa.hora))) {
               list.push(sa as Asistencia);
@@ -2776,16 +2788,24 @@ export const db = {
     const enriched = list.map(item => {
       const alumno = alumnos.find(al => al.id === item.alumno_id || al.matricula === item.alumno_id);
       let materia = item.materia;
+      if (!materia && item.observaciones) {
+        const mTag = item.observaciones.match(/\[Materia:\s*([^\]]+)\]/i);
+        if (mTag && mTag[1]) materia = mTag[1].trim();
+      }
       if (!materia) {
-        const g = (item.grupo_id || '').toLowerCase();
+        const g = (item.grupo_id || alumno?.grupo || '').toLowerCase();
         const cid = (item.curso_id || '').toLowerCase();
         const iid = (item.id || '').toLowerCase();
         if (g.includes('203') || g.includes('lac') || g.includes('adm') || cid.includes('lac') || cid.includes('matemat') || iid.includes('lac')) {
-          materia = 'Matemáticas';
-        } else if (g.includes('201') || g.includes('tur') || cid.includes('hospedaje') || iid.includes('tur')) {
-          materia = 'Hospedaje';
+          materia = 'Matemáticas para la Administración';
+        } else if (g.includes('tur') || cid.includes('hospedaje') || iid.includes('tur')) {
+          materia = 'Administración de Empresas de Hospedaje';
+        } else if (g.includes('phlcdn-201') || cid.includes('ciencia') || iid.includes('lcdn201')) {
+          materia = 'Programación para la ciencia de datos';
+        } else if (g.includes('401') || cid.includes('nosql')) {
+          materia = 'Bases de Datos NOSQL';
         } else if (g.includes('301') || g.includes('lcdn') || cid.includes('lcdn') || iid.includes('lcdn')) {
-          materia = 'Estructura de Datos';
+          materia = 'Estructura de Datos y Algoritmos';
         }
       }
 
@@ -3026,13 +3046,25 @@ export const db = {
       }
     }
 
-    // Unir con Supabase si existen registros remotos
+    // Unir con Supabase si existen registros remotos (paginado para soportar >1000 registros)
     if (supabase) {
       try {
-        const { data: supaPart, error } = await supabase.from('participaciones').select('*');
-        if (!error && supaPart && supaPart.length > 0) {
+        const supaPart: any[] = [];
+        let from = 0;
+        const pageSize = 1000;
+        while (true) {
+          const { data, error } = await supabase
+            .from('participaciones')
+            .select('*')
+            .range(from, from + pageSize - 1);
+          if (error || !data || data.length === 0) break;
+          supaPart.push(...data);
+          if (data.length < pageSize) break;
+          from += pageSize;
+        }
+        if (supaPart.length > 0) {
           supaPart.forEach((sp: any) => {
-            if (!list.some(lp => lp.id === sp.id || (lp.alumno_id === sp.alumno_id && lp.fecha === sp.fecha))) {
+            if (!list.some(lp => lp.id === sp.id || (lp.alumno_id === sp.alumno_id && lp.fecha === sp.fecha && lp.tipo === sp.tipo && lp.observaciones === sp.observaciones))) {
               list.push(sp as Participacion);
             }
           });
@@ -3047,16 +3079,24 @@ export const db = {
     return list.map(item => {
       const alumno = alumnos.find(al => al.id === item.alumno_id || al.matricula === item.alumno_id);
       let materia = item.materia;
+      if (!materia && item.observaciones) {
+        const mTag = item.observaciones.match(/\[Materia:\s*([^\]]+)\]/i);
+        if (mTag && mTag[1]) materia = mTag[1].trim();
+      }
       if (!materia) {
-        const g = (item.grupo_id || '').toLowerCase();
+        const g = (item.grupo_id || alumno?.grupo || '').toLowerCase();
         const cid = (item.curso_id || '').toLowerCase();
         const iid = (item.id || '').toLowerCase();
         if (g.includes('203') || g.includes('lac') || g.includes('adm') || cid.includes('lac') || cid.includes('matemat') || iid.includes('lac')) {
-          materia = 'Matemáticas';
-        } else if (g.includes('201') || g.includes('tur') || cid.includes('hospedaje') || iid.includes('tur')) {
-          materia = 'Hospedaje';
+          materia = 'Matemáticas para la Administración';
+        } else if (g.includes('tur') || cid.includes('hospedaje') || iid.includes('tur')) {
+          materia = 'Administración de Empresas de Hospedaje';
+        } else if (g.includes('phlcdn-201') || cid.includes('ciencia') || iid.includes('lcdn201')) {
+          materia = 'Programación para la ciencia de datos';
+        } else if (g.includes('401') || cid.includes('nosql')) {
+          materia = 'Bases de Datos NOSQL';
         } else if (g.includes('301') || g.includes('lcdn') || cid.includes('lcdn') || iid.includes('lcdn')) {
-          materia = 'Estructura de Datos';
+          materia = 'Estructura de Datos y Algoritmos';
         }
       }
 
@@ -3111,22 +3151,190 @@ export const db = {
     localStorage.setItem('unrc_participaciones', JSON.stringify(list));
 
     if (supabase) {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       try {
-        await supabase.from('participaciones').insert([{
-          alumno_id: alumno.id,
-          grupo_id: cursoId || alumno.grupo_id,
-          fecha: newPart.fecha,
-          tipo,
-          puntos,
-          observaciones: newPart.observaciones,
-          materia: materia || null
-        }]);
+        const safeAlumnoId = uuidRegex.test(alumno.id) ? alumno.id : null;
+        if (safeAlumnoId) {
+          const safeGrupoId = (cursoId && uuidRegex.test(cursoId)) ? cursoId : (alumno.grupo_id && uuidRegex.test(alumno.grupo_id) ? alumno.grupo_id : null);
+          const obsWithMat = materia
+            ? `${newPart.observaciones ? `${newPart.observaciones} | ` : ''}[Materia: ${materia}]`
+            : newPart.observaciones || null;
+          const { error: pErr } = await supabase.from('participaciones').insert([{
+            alumno_id: safeAlumnoId,
+            grupo_id: safeGrupoId,
+            fecha: newPart.fecha,
+            tipo,
+            puntos,
+            observaciones: obsWithMat
+          }]);
+          if (pErr) console.warn('Supabase participacion insert notice:', pErr.message);
+        }
       } catch (e) {
         console.warn('Supabase participacion insert notice:', e);
       }
     }
 
     return newPart;
+  },
+
+  /**
+   * Sincroniza TODOS los registros de asistencias y participaciones guardados en localStorage
+   * hacia Supabase resolviendo cada alumno_id al UUID real de public.alumnos, evitando duplicados.
+   */
+  sincronizarLocalStorageASupabase: async (): Promise<{
+    asistenciasSubidas: number;
+    participacionesSubidas: number;
+    omitidas: number;
+    errores: string[];
+  }> => {
+    if (!supabase || typeof window === 'undefined') {
+      return { asistenciasSubidas: 0, participacionesSubidas: 0, omitidas: 0, errores: ['Supabase o navegador no disponible'] };
+    }
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const errores: string[] = [];
+
+    // 1. Obtener alumnos reales con UUID desde Supabase
+    const { data: supaAlumnos, error: alErr } = await supabase.from('alumnos').select('*').limit(5000);
+    if (alErr || !supaAlumnos) {
+      return { asistenciasSubidas: 0, participacionesSubidas: 0, omitidas: 0, errores: [alErr?.message || 'No se pudieron leer alumnos de Supabase'] };
+    }
+
+    const localAlumnos: Alumno[] = JSON.parse(localStorage.getItem('unrc_alumnos') || '[]');
+
+    const resolveRealUuid = (rawAlumnoId: string, embeddedAlumno?: any): string | null => {
+      if (uuidRegex.test(rawAlumnoId) && supaAlumnos.some((sa: any) => sa.id === rawAlumnoId)) {
+        return rawAlumnoId;
+      }
+      const byMat = supaAlumnos.find((sa: any) => sa.matricula === rawAlumnoId);
+      if (byMat) return byMat.id;
+
+      const localAl = embeddedAlumno || localAlumnos.find((la) => la.id === rawAlumnoId || la.matricula === rawAlumnoId);
+      if (localAl) {
+        if (localAl.matricula) {
+          const m = supaAlumnos.find((sa: any) => sa.matricula === localAl.matricula);
+          if (m) return m.id;
+        }
+        const fullName = `${localAl.nombre || ''} ${localAl.apellido_paterno || ''} ${localAl.apellido_materno || ''}`.trim();
+        if (fullName) {
+          const byName = supaAlumnos.find((sa: any) =>
+            namesMatchStudent(fullName, `${sa.nombre || ''} ${sa.apellido_paterno || ''} ${sa.apellido_materno || ''}`)
+          );
+          if (byName) return byName.id;
+        }
+      }
+      return null;
+    };
+
+    // 2. Leer registros ya existentes en Supabase para no duplicar
+    const existingAsistKeys = new Set<string>();
+    let fromA = 0;
+    while (true) {
+      const { data } = await supabase.from('asistencias').select('alumno_id,fecha,estado').range(fromA, fromA + 999);
+      if (!data || data.length === 0) break;
+      data.forEach((r: any) => existingAsistKeys.add(`${r.alumno_id}__${String(r.fecha).slice(0, 10)}`));
+      if (data.length < 1000) break;
+      fromA += 1000;
+    }
+
+    const existingPartKeys = new Set<string>();
+    let fromP = 0;
+    while (true) {
+      const { data } = await supabase.from('participaciones').select('alumno_id,fecha,tipo,observaciones').range(fromP, fromP + 999);
+      if (!data || data.length === 0) break;
+      data.forEach((r: any) => existingPartKeys.add(`${r.alumno_id}__${String(r.fecha).slice(0, 10)}__${r.tipo}__${r.observaciones || ''}`));
+      if (data.length < 1000) break;
+      fromP += 1000;
+    }
+
+    // 3. Preparar lote seguro de asistencias
+    const localAsist: Asistencia[] = JSON.parse(localStorage.getItem('unrc_asistencias') || '[]');
+    const asistToInsert: any[] = [];
+    let omitidas = 0;
+
+    localAsist.forEach((a) => {
+      const fecha = a.fecha ? String(a.fecha).trim().slice(0, 10) : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !a.estado) return;
+      const realUuid = resolveRealUuid(a.alumno_id, a.alumno);
+      if (!realUuid) {
+        omitidas++;
+        return;
+      }
+      const key = `${realUuid}__${fecha}`;
+      if (existingAsistKeys.has(key)) return;
+      existingAsistKeys.add(key);
+
+      const obs = a.materia && !(a.observaciones || '').includes('[Materia:')
+        ? `${a.observaciones ? `${a.observaciones} | ` : ''}[Materia: ${a.materia}]`
+        : a.observaciones || null;
+
+      asistToInsert.push({
+        alumno_id: realUuid,
+        grupo_id: a.grupo_id && uuidRegex.test(a.grupo_id) ? a.grupo_id : null,
+        tipo: a.tipo || 'entrada',
+        estado: a.estado,
+        fecha,
+        hora: a.hora || '07:00:00',
+        dispositivo: a.dispositivo || 'Respaldo Navegador UNRC',
+        ubicacion: a.ubicacion || 'Campus Tijuana',
+        escaneado_por: a.escaneado_por || 'Docente Titular',
+        observaciones: obs,
+      });
+    });
+
+    let asistenciasSubidas = 0;
+    for (let i = 0; i < asistToInsert.length; i += 100) {
+      const chunk = asistToInsert.slice(i, i + 100);
+      const { error } = await supabase.from('asistencias').insert(chunk);
+      if (error) {
+        errores.push(`Asistencias lote ${i}: ${error.message}`);
+      } else {
+        asistenciasSubidas += chunk.length;
+      }
+    }
+
+    // 4. Preparar lote seguro de participaciones
+    const localPart: Participacion[] = JSON.parse(localStorage.getItem('unrc_participaciones') || '[]');
+    const partToInsert: any[] = [];
+
+    localPart.forEach((p) => {
+      const fecha = p.fecha ? String(p.fecha).trim().slice(0, 10) : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !p.tipo) return;
+      const realUuid = resolveRealUuid(p.alumno_id, p.alumno);
+      if (!realUuid) {
+        omitidas++;
+        return;
+      }
+      const obs = p.materia && !(p.observaciones || '').includes('[Materia:')
+        ? `${p.observaciones ? `${p.observaciones} | ` : ''}[Materia: ${p.materia}]`
+        : p.observaciones || null;
+
+      const key = `${realUuid}__${fecha}__${p.tipo}__${obs || ''}`;
+      if (existingPartKeys.has(key)) return;
+      existingPartKeys.add(key);
+
+      partToInsert.push({
+        alumno_id: realUuid,
+        grupo_id: p.grupo_id && uuidRegex.test(p.grupo_id) ? p.grupo_id : null,
+        fecha,
+        tipo: p.tipo,
+        puntos: p.puntos ?? (p.tipo === 'AP' ? 10 : p.tipo === 'RP' ? 5 : 7.5),
+        observaciones: obs,
+      });
+    });
+
+    let participacionesSubidas = 0;
+    for (let i = 0; i < partToInsert.length; i += 100) {
+      const chunk = partToInsert.slice(i, i + 100);
+      const { error } = await supabase.from('participaciones').insert(chunk);
+      if (error) {
+        errores.push(`Participaciones lote ${i}: ${error.message}`);
+      } else {
+        participacionesSubidas += chunk.length;
+      }
+    }
+
+    return { asistenciasSubidas, participacionesSubidas, omitidas, errores };
   },
 
   registrarParticipacionesLote: async (

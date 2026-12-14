@@ -134,41 +134,104 @@ export default function AttendanceParticipationReport({
   const handleBackupBrowserToSupabase = async () => {
     try {
       setIsSyncingCloud(true);
-      const validAsist = asistencias
-        .filter((a) => a.fecha && a.fecha <= SEMESTER_CLOSING_DATE && a.estado)
-        .map((a) => ({
-          alumno_id: a.alumno_id,
-          estado: a.estado!,
-          fecha: String(a.fecha).slice(0, 10),
-          curso_id: a.curso_id || a.grupo_id,
-          materia: a.materia,
-          observaciones: a.observaciones,
-        }));
-      const validPart = participaciones
-        .filter((p) => p.fecha && p.fecha <= SEMESTER_CLOSING_DATE && p.tipo)
-        .map((p) => ({
-          alumno_id: p.alumno_id,
-          tipo: p.tipo,
-          fecha: String(p.fecha).slice(0, 10),
-          curso_id: p.curso_id || p.grupo_id,
-          materia: p.materia,
-          observaciones: p.observaciones,
-        }));
-
-      if (validAsist.length > 0) {
-        await db.registrarAsistenciasLote(validAsist);
+      const res = await db.sincronizarLocalStorageASupabase();
+      await loadData(false);
+      if (res.errores.length > 0) {
+        setToastMessage(
+          `⚠️ Subidas ${res.asistenciasSubidas} asistencias y ${res.participacionesSubidas} participaciones. Aviso: ${res.errores[0]}`
+        );
+      } else {
+        setToastMessage(
+          `☁️ Sincronizado a Supabase: ${res.asistenciasSubidas} asistencias nuevas y ${res.participacionesSubidas} participaciones nuevas respaldadas en la nube.`
+        );
       }
-      if (validPart.length > 0) {
-        await db.registrarParticipacionesLote(validPart);
-      }
-      setToastMessage(
-        `☁️ Respaldo enviado a Supabase: ${validAsist.length} asistencias y ${validPart.length} participaciones sincronizadas.`
-      );
-      setTimeout(() => setToastMessage(null), 6000);
+      setTimeout(() => setToastMessage(null), 8000);
     } catch (err: any) {
       alert(`Error al respaldar a Supabase: ${err?.message || err}`);
     } finally {
       setIsSyncingCloud(false);
+    }
+  };
+
+  // Exportar un respaldo JSON portátil con TODO lo que existe en el localStorage de este navegador
+  const handleExportLocalBackupJson = () => {
+    try {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        origin: typeof window !== 'undefined' ? window.location.origin : '',
+        asistencias: JSON.parse(localStorage.getItem('unrc_asistencias') || '[]'),
+        participaciones: JSON.parse(localStorage.getItem('unrc_participaciones') || '[]'),
+        alumnos: JSON.parse(localStorage.getItem('unrc_alumnos') || '[]'),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Respaldo_Asistencias_UNRC_${getTijuanaDateString()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setToastMessage(
+        `💾 Respaldo JSON descargado (${payload.asistencias.length} asistencias, ${payload.participaciones.length} participaciones). Puedes importarlo en cualquier otro navegador.`
+      );
+      setTimeout(() => setToastMessage(null), 6000);
+    } catch (err: any) {
+      alert(`Error exportando JSON: ${err?.message || err}`);
+    }
+  };
+
+  // Importar un respaldo JSON desde otro navegador/celular/equipo y fusionarlo aquí + subir a Supabase
+  const handleImportLocalBackupJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsSyncingCloud(true);
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const incomingAsist: Asistencia[] = Array.isArray(parsed.asistencias) ? parsed.asistencias : [];
+      const incomingPart: Participacion[] = Array.isArray(parsed.participaciones) ? parsed.participaciones : [];
+
+      const curAsist: Asistencia[] = JSON.parse(localStorage.getItem('unrc_asistencias') || '[]');
+      const curPart: Participacion[] = JSON.parse(localStorage.getItem('unrc_participaciones') || '[]');
+
+      let addedAsist = 0;
+      incomingAsist.forEach((ia) => {
+        const dup = curAsist.some(
+          (ca) => ca.id === ia.id || (ca.alumno_id === ia.alumno_id && ca.fecha === ia.fecha && ca.estado === ia.estado)
+        );
+        if (!dup) {
+          curAsist.push(ia);
+          addedAsist++;
+        }
+      });
+
+      let addedPart = 0;
+      incomingPart.forEach((ip) => {
+        const dup = curPart.some(
+          (cp) => cp.id === ip.id || (cp.alumno_id === ip.alumno_id && cp.fecha === ip.fecha && cp.tipo === ip.tipo && cp.observaciones === ip.observaciones)
+        );
+        if (!dup) {
+          curPart.push(ip);
+          addedPart++;
+        }
+      });
+
+      localStorage.setItem('unrc_asistencias', JSON.stringify(curAsist));
+      localStorage.setItem('unrc_participaciones', JSON.stringify(curPart));
+
+      const syncRes = await db.sincronizarLocalStorageASupabase();
+      await loadData(false);
+
+      setToastMessage(
+        `✅ Importados ${addedAsist} asistencias y ${addedPart} participaciones (subidas a Supabase: ${syncRes.asistenciasSubidas}A / ${syncRes.participacionesSubidas}P).`
+      );
+      setTimeout(() => setToastMessage(null), 8000);
+    } catch (err: any) {
+      alert(`Error importando respaldo JSON: ${err?.message || err}`);
+    } finally {
+      setIsSyncingCloud(false);
+      e.target.value = '';
     }
   };
 
@@ -1359,15 +1422,39 @@ export default function AttendanceParticipationReport({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={handleBackupBrowserToSupabase}
-          disabled={isSyncingCloud || (browserAudit.totalAsist === 0 && browserAudit.totalPart === 0)}
-          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs shrink-0 transition-all cursor-pointer disabled:opacity-50"
-          title="Subir a Supabase todos los registros de asistencia y participación guardados en este navegador"
-        >
-          {isSyncingCloud ? 'Subiendo a Supabase...' : '☁️ Respaldar Navegador a Supabase'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleBackupBrowserToSupabase}
+            disabled={isSyncingCloud || (browserAudit.totalAsist === 0 && browserAudit.totalPart === 0)}
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition-all cursor-pointer disabled:opacity-50"
+            title="Subir a Supabase todos los registros de asistencia y participación guardados en este navegador"
+          >
+            {isSyncingCloud ? 'Subiendo...' : '☁️ Subir este Navegador a Supabase'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportLocalBackupJson}
+            className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition-all cursor-pointer"
+            title="Descargar respaldo JSON con todas las asistencias guardadas en este navegador"
+          >
+            💾 Exportar JSON
+          </button>
+
+          <label
+            className="px-3 py-2 rounded-xl bg-blue-600/40 hover:bg-blue-600/60 border border-blue-400/40 text-blue-100 font-bold text-xs transition-all cursor-pointer"
+            title="Importar un archivo JSON exportado desde otro navegador, celular o localhost"
+          >
+            📂 Importar JSON
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportLocalBackupJson}
+              className="hidden"
+            />
+          </label>
+        </div>
       </div>
 
       {/* SELECTOR DE VISTA DE TABLA: SÁBANA POR DÍAS DE CLASE (A / AP + %) VS DETALLE DIARIO */}
@@ -1416,9 +1503,9 @@ export default function AttendanceParticipationReport({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-[#0C1B33] text-gray-300 uppercase text-[10px] font-black border-b border-emerald-500/30">
                 <tr>
-                  <th className="p-3 text-center w-10 border-r border-white/10 sticky left-0 bg-[#0C1B33] z-20">#</th>
-                  <th className="p-3 w-28 border-r border-white/10 sticky left-10 bg-[#0C1B33] z-20">Matrícula</th>
-                  <th className="p-3 min-w-[200px] border-r border-white/10 sticky left-38 bg-[#0C1B33] z-20">Alumno</th>
+                  <th className="p-3 text-center w-10 border-r border-white/10 bg-[#0C1B33]">#</th>
+                  <th className="p-3 min-w-[125px] border-r border-white/10 bg-[#0C1B33] whitespace-nowrap">Matrícula</th>
+                  <th className="p-3 min-w-[220px] border-r border-white/10 bg-[#0C1B33] whitespace-nowrap">Alumno</th>
                   {impartedMatrixDates.map((d) => (
                     <th key={d} className="p-2 text-center min-w-[62px] border-r border-white/10 whitespace-nowrap text-cyan-200">
                       {formatDateColumnLabel(d)}
@@ -1443,9 +1530,9 @@ export default function AttendanceParticipationReport({
                 ) : (
                   filteredMatrixRows.map((st) => (
                     <tr key={st.id} className="hover:bg-white/[0.04] transition-colors">
-                      <td className="p-2.5 text-center text-gray-400 border-r border-white/10 sticky left-0 bg-[#090E1A] z-10">{st.num}</td>
-                      <td className="p-2.5 text-amber-300 font-bold border-r border-white/10 sticky left-10 bg-[#090E1A] z-10 whitespace-nowrap">{st.matricula}</td>
-                      <td className="p-2.5 font-sans font-bold text-white border-r border-white/10 sticky left-38 bg-[#090E1A] z-10 whitespace-nowrap">{st.nombre}</td>
+                      <td className="p-2.5 text-center text-gray-400 border-r border-white/10 bg-[#090E1A]">{st.num}</td>
+                      <td className="p-2.5 text-amber-300 font-bold border-r border-white/10 bg-[#090E1A] whitespace-nowrap">{st.matricula}</td>
+                      <td className="p-2.5 font-sans font-bold text-white border-r border-white/10 bg-[#090E1A] whitespace-nowrap">{st.nombre}</td>
                       {impartedMatrixDates.map((d) => {
                         const cell = st.dates[d];
                         const code = (cell?.rawCode || '').toUpperCase();
@@ -1494,7 +1581,7 @@ export default function AttendanceParticipationReport({
               </tbody>
               <tfoot className="bg-[#0C1B33] text-xs font-black border-t border-emerald-500/30">
                 <tr>
-                  <td colSpan={3} className="p-3 text-right uppercase text-gray-300 border-r border-white/10 sticky left-0 bg-[#0C1B33] z-20">
+                  <td colSpan={3} className="p-3 text-right uppercase text-gray-300 border-r border-white/10 bg-[#0C1B33]">
                     Promedio / Totales ({impartedMatrixDates.length} días):
                   </td>
                   {impartedMatrixDates.map((d) => {
