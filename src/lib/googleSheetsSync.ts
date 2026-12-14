@@ -458,8 +458,8 @@ export function formatDateColumnLabel(dateStr: string): string {
 }
 
 /**
- * Codifica el estado de asistencia y participación de un alumno en la simbología estándar de la UNRC
- * ('App', 'Ap', 'A', 'Rpp', 'Rp', 'R', 'J', 'F')
+ * Codifica el estado de asistencia y participación de un alumno en la simbología clara de la UNRC
+ * ('APP', 'AP', 'A', 'RPP', 'RP', 'R', 'J', 'F')
  */
 export function encodeRecordToSheetCode(
   status: 'present' | 'late' | 'absent' | 'excused',
@@ -470,14 +470,14 @@ export function encodeRecordToSheetCode(
   if (status === 'absent') return 'F';
 
   if (status === 'late') {
-    if (hasDoubleParticipation) return 'Rpp';
-    if (participation === 'AP' || participation === 'REGULAR' || participation === 'RP') return 'Rp';
+    if (hasDoubleParticipation) return 'RPP';
+    if (participation === 'AP' || participation === 'REGULAR' || participation === 'RP') return 'RP';
     return 'R';
   }
 
   // Presente:
-  if (hasDoubleParticipation) return 'App';
-  if (participation === 'AP' || participation === 'REGULAR' || participation === 'RP') return 'Ap';
+  if (hasDoubleParticipation) return 'APP';
+  if (participation === 'AP' || participation === 'REGULAR' || participation === 'RP') return 'AP';
   return 'A';
 }
 
@@ -2220,9 +2220,10 @@ function colIndexToLetter(colIdx: number): string {
 }
 
 /**
- * Construye una hoja XLSX compatible al 100% con Google Sheets para una materia
- * Incluye letras oficiales UNRC (A, Ap, App, R, Rp, Rpp, F, J) y fórmulas dinámicas horizontales
- * para % Asistencia y % Participación (sesiones con participación ÷ sesiones asistidas A/R).
+ * Construye una hoja XLSX compatible al 100% con Google Sheets para una materia.
+ * Muestra únicamente los días con clase impartida (sin columnas vacías intermedias si ya hay registros),
+ * con letras claras (A, AP, APP, R, RP, RPP, J, F) y fórmulas dinámicas horizontales al final
+ * para % Asistencia y % Participación (días con participación ÷ días asistidos A/R).
  */
 export function buildCourseGoogleSheetWorksheet(params: {
   courseMateria: string;
@@ -2232,6 +2233,7 @@ export function buildCourseGoogleSheetWorksheet(params: {
   ciclo?: string;
   horarioResumen?: string;
   closingDate?: string;
+  onlyImpartedDates?: boolean;
   matrix: GroupMatrixSummary;
 }): XLSX.WorkSheet {
   const {
@@ -2242,10 +2244,15 @@ export function buildCourseGoogleSheetWorksheet(params: {
     ciclo = '2026-2',
     horarioResumen = '',
     closingDate = SEMESTER_CLOSING_DATE,
+    onlyImpartedDates = true,
     matrix,
   } = params;
 
-  const dates = matrix.dates;
+  // Mostrar solo los días que tuvieron clase/pase de lista (evita columnas vacías entre el último día y los porcentajes).
+  // Si el curso aún no tiene pases registrados, conserva las fechas programadas hasta el 18 dic listas para llenar.
+  const impartedDates = matrix.dates.filter((d) => matrix.dateStats[d]?.hasRollCall);
+  const dates = onlyImpartedDates && impartedDates.length > 0 ? impartedDates : matrix.dates;
+
   const firstDateColIdx = 3; // Col D (0=A No, 1=B Matricula, 2=C Nombre)
   const lastDateColIdx = firstDateColIdx + dates.length - 1;
   const firstDateCol = colIndexToLetter(firstDateColIdx);
@@ -2273,12 +2280,12 @@ export function buildCourseGoogleSheetWorksheet(params: {
 
   const periodLabel =
     dates.length > 0
-      ? `${formatDateColumnLabel(dates[0])} al ${formatDateColumnLabel(closingDate)} (Cierre ${closingDate})`
+      ? `${formatDateColumnLabel(dates[0])} al ${formatDateColumnLabel(dates[dates.length - 1])} (Corte hasta ${closingDate})`
       : `Inicio de ciclo al ${closingDate}`;
 
   const sheetData: any[][] = [
     ['UNIVERSIDAD NACIONAL ROSARIO CASTELLANOS (UNRC) — CAMPUS TIJUANA'],
-    ['REPORTE OFICIAL DE ASISTENCIA Y PARTICIPACIÓN PARA GOOGLE SHEETS'],
+    ['REPORTE OFICIAL DE ASISTENCIA Y PARTICIPACIÓN POR DÍA DE CLASE'],
     [
       `Materia: ${courseMateria}`,
       `Grupo: ${courseGrupo}`,
@@ -2289,19 +2296,19 @@ export function buildCourseGoogleSheetWorksheet(params: {
       ...(horarioResumen ? [`Horario: ${horarioResumen}`] : []),
     ],
     [
-      'Simbología UNRC: A = Asistencia | Ap = Asistencia + 1 Part. | App = Asistencia + 2 Part. | R = Retardo (0.8) | Rp/Rpp = Retardo + Part. | J = Justificado | F = Falta | Celda vacía = Sin pase de lista',
+      'CLAVE DE LETRAS:   A = Asistencia   |   AP = Asistencia + Participación   |   APP = Asistencia + 2 Participaciones   |   R = Retardo (0.8)   |   RP = Retardo + Participación   |   J = Justificado   |   F = Falta',
     ],
     [
       'No.',
       'Matrícula',
       'Nombre del Alumno',
       ...dates.map((d) => formatDateColumnLabel(d)),
-      'Asist. (A)',
-      'Ret. (R)',
-      'Just. (J)',
+      'Asistencias (A)',
+      'Retardos (R)',
+      'Justificados (J)',
       'Faltas (F)',
-      'Sesiones Eval.',
-      'Sesiones c/Part.',
+      'Días de Clase',
+      'Días c/Part. (AP)',
       'Total Part.',
       '% Asistencia',
       '% Participación',
@@ -2456,19 +2463,23 @@ export function buildCourseGoogleSheetWorksheet(params: {
  */
 export function buildGoogleSheetsCopyableMatrixTSV(params: {
   matrix: GroupMatrixSummary;
+  onlyImpartedDates?: boolean;
 }): string {
-  const { matrix } = params;
+  const { matrix, onlyImpartedDates = true } = params;
+  const impartedDates = matrix.dates.filter((d) => matrix.dateStats[d]?.hasRollCall);
+  const dates = onlyImpartedDates && impartedDates.length > 0 ? impartedDates : matrix.dates;
+
   const header = [
     'No.',
     'Matrícula',
     'Nombre del Alumno',
-    ...matrix.dates.map((d) => formatDateColumnLabel(d)),
-    'Asist. (A)',
-    'Ret. (R)',
-    'Just. (J)',
+    ...dates.map((d) => formatDateColumnLabel(d)),
+    'Asistencias (A)',
+    'Retardos (R)',
+    'Justificados (J)',
     'Faltas (F)',
-    'Sesiones Eval.',
-    'Sesiones c/Part.',
+    'Días de Clase',
+    'Días c/Part. (AP)',
     'Total Part.',
     '% Asistencia',
     '% Participación',
@@ -2481,7 +2492,7 @@ export function buildGoogleSheetsCopyableMatrixTSV(params: {
         r.num,
         r.matricula,
         r.nombre,
-        ...matrix.dates.map((d) => r.dates[d]?.rawCode ?? ''),
+        ...dates.map((d) => r.dates[d]?.rawCode ?? ''),
         r.totalAsistencias,
         r.totalRetardos,
         r.totalJustificados,

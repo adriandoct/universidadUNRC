@@ -2,6 +2,12 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatTijuanaDisplayDate, getTijuanaDateString, getTijuanaTimeString } from './tijuanaTime';
+import {
+  type GroupMatrixSummary,
+  buildCourseGoogleSheetWorksheet,
+  formatDateColumnLabel,
+  SEMESTER_CLOSING_DATE
+} from './googleSheetsSync';
 
 export interface ReporteItemAlumno {
   alumnoId: string;
@@ -59,10 +65,70 @@ export interface ReporteMateriaResumen {
 }
 
 /**
- * Exporta el reporte estructurado de asistencia y participación a Excel (.xlsx)
+ * Exporta el reporte estructurado de asistencia y participación a Excel (.xlsx).
+ * Cuando recibe la matriz del curso (`matrix`), genera como Hoja 1 la sábana horizontal limpia
+ * con los días de clase impartidos, letras claras (A, AP, APP, R, RP, J, F) y fórmulas de
+ * % Asistencia y % Participación al final de cada alumno.
  */
-export function exportReporteToExcel(reporte: ReporteMateriaResumen): void {
+export function exportReporteToExcel(
+  reporte: ReporteMateriaResumen,
+  matrix?: GroupMatrixSummary
+): void {
   const wb = XLSX.utils.book_new();
+
+  if (matrix && matrix.rows.length > 0) {
+    // Hoja 1: Sábana Horizontal por Días de Clase (A, AP, APP, R, RP, J, F + % Asistencia + % Participación)
+    const wsMatrix = buildCourseGoogleSheetWorksheet({
+      courseMateria: reporte.materia,
+      courseGrupo: reporte.grupo || 'Grupo UNRC',
+      carrera: reporte.carrera || 'Licenciatura Oficial UNRC',
+      docenteNombre: reporte.docenteNombre || 'Dr. Adrian Silva',
+      ciclo: reporte.ciclo || '2026-2',
+      closingDate: SEMESTER_CLOSING_DATE,
+      onlyImpartedDates: true,
+      matrix,
+    });
+    XLSX.utils.book_append_sheet(wb, wsMatrix, 'Asistencia y Participacion');
+
+    // Hoja 2: Resumen Ejecutivo y Clave de Letras
+    const resumenRows: any[][] = [
+      ['UNIVERSIDAD NACIONAL ROSARIO CASTELLANOS (UNRC) — CAMPUS TIJUANA'],
+      ['RESUMEN DE ASISTENCIA Y PARTICIPACIÓN POR MATERIA'],
+      [],
+      ['Asignatura / Materia:', reporte.materia],
+      ['Grupo:', reporte.grupo || 'General'],
+      ['Carrera:', reporte.carrera || 'Licenciatura Oficial UNRC'],
+      ['Docente Titular:', reporte.docenteNombre || 'Dr. Adrian Silva'],
+      ['Ciclo Escolar:', reporte.ciclo || '2026-2'],
+      ['Total Alumnos:', matrix.totalStudents],
+      ['Días de Clase Impartidos (con pase de lista):', matrix.totalSesionesConPaseLista],
+      ['Promedio % Asistencia:', `${matrix.promedioAsistenciaGlobal.toFixed(1)}%`],
+      ['Promedio % Participación:', `${matrix.promedioParticipacionGlobal.toFixed(1)}%`],
+      ['Fecha de Emisión:', `${getTijuanaDateString()} ${getTijuanaTimeString()}`],
+      [],
+      ['CLAVE DE LETRAS OFICIAL UNRC'],
+      ['A', 'Asistencia / Presente (valor 1.0)'],
+      ['AP', 'Asistencia + Participación (1 participación, +10 pts)'],
+      ['APP', 'Asistencia + Doble Participación (2 participaciones, +20 pts)'],
+      ['R', 'Retardo (valor 0.8 en % Asistencia)'],
+      ['RP', 'Retardo + Participación (+5 pts)'],
+      ['RPP', 'Retardo + Doble Participación (+10 pts)'],
+      ['J', 'Falta Justificada (valor 1.0 en % Asistencia)'],
+      ['F', 'Falta / Inasistencia'],
+      [],
+      ['FÓRMULAS DE PORCENTAJES HORIZONTALES'],
+      ['% Asistencia', '= (Asistencias A + Retardos R * 0.8 + Justificados J) ÷ Días de Clase'],
+      ['% Participación', '= Días con participación (AP/APP/RP/RPP) ÷ Días asistidos (A + R)'],
+    ];
+    const wsResumen = XLSX.utils.aoa_to_sheet(resumenRows);
+    wsResumen['!cols'] = [{ wch: 44 }, { wch: 62 }];
+    XLSX.utils.book_append_sheet(wb, wsResumen, 'Resumen y Clave');
+
+    const cleanMateria = reporte.materia.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 28);
+    const filename = `Reporte_UNRC_${cleanMateria}_al_${SEMESTER_CLOSING_DATE}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    return;
+  }
 
   const fechaStr = reporte.esRango
     ? `${reporte.fechaInicio || ''} al ${reporte.fechaFin || ''}`
@@ -176,9 +242,66 @@ export function exportReporteToExcel(reporte: ReporteMateriaResumen): void {
 }
 
 /**
- * Exporta el reporte estructurado de asistencia y participación a CSV
+ * Exporta el reporte estructurado de asistencia y participación a CSV.
+ * Si recibe `matrix`, exporta la matriz horizontal por días de clase (A, AP, APP, R, RP, J, F + porcentajes).
  */
-export function exportReporteToCSV(reporte: ReporteMateriaResumen): void {
+export function exportReporteToCSV(
+  reporte: ReporteMateriaResumen,
+  matrix?: GroupMatrixSummary
+): void {
+  const escapeCSV = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+  if (matrix && matrix.rows.length > 0) {
+    const impartedDates = matrix.dates.filter((d) => matrix.dateStats[d]?.hasRollCall);
+    const dates = impartedDates.length > 0 ? impartedDates : matrix.dates;
+
+    const headers = [
+      'No',
+      'Matricula',
+      'Nombre del Alumno',
+      ...dates.map((d) => formatDateColumnLabel(d)),
+      'Asistencias (A)',
+      'Retardos (R)',
+      'Justificados (J)',
+      'Faltas (F)',
+      'Dias de Clase',
+      'Dias c/Part (AP)',
+      'Total Part',
+      '% Asistencia',
+      '% Participacion',
+    ];
+
+    const rows = matrix.rows.map((st) =>
+      [
+        st.num,
+        escapeCSV(st.matricula),
+        escapeCSV(st.nombre),
+        ...dates.map((d) => st.dates[d]?.rawCode ?? ''),
+        st.totalAsistencias,
+        st.totalRetardos,
+        st.totalJustificados,
+        st.totalFaltas,
+        st.sesionesEvaluadas,
+        st.sesionesConParticipacion,
+        st.totalParticipaciones,
+        `${st.porcentajeAsistencia.toFixed(1)}%`,
+        `${st.porcentajeParticipacion.toFixed(1)}%`,
+      ].join(',')
+    );
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const cleanMateria = reporte.materia.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 25);
+    link.setAttribute('download', `Reporte_UNRC_${cleanMateria}_al_${SEMESTER_CLOSING_DATE}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+
   const headers = [
     'No',
     'Matricula',
@@ -194,8 +317,6 @@ export function exportReporteToCSV(reporte: ReporteMateriaResumen): void {
     'Porcentaje Asistencia Materia',
     'Observaciones'
   ];
-
-  const escapeCSV = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
   const rows = reporte.items.map((it, idx) => [
     idx + 1,

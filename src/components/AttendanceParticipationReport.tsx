@@ -38,6 +38,10 @@ import {
   seedHospedajeDataSync,
   seedLcdnStudentsSync,
   exportAllCoursesGoogleSheetsWorkbook,
+  generateGroupMatrixData,
+  formatDateColumnLabel,
+  namesMatchStudent,
+  findGoogleSheetConfig,
   SEMESTER_CLOSING_DATE
 } from '@/lib/googleSheetsSync';
 import { getTijuanaDateString, formatTijuanaDisplayDate } from '@/lib/tijuanaTime';
@@ -91,6 +95,7 @@ export default function AttendanceParticipationReport({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'A' | 'R' | 'F' | 'J' | 'con_participacion' | 'sin_participacion'>('all');
+  const [tableViewMode, setTableViewMode] = useState<'matrix' | 'daily'>('matrix');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Carga de datos inicial con auto-recuperación de registros históricos
@@ -572,6 +577,69 @@ export default function AttendanceParticipationReport({
     return reporteResumen.items.filter((it) => it.estadoAsistencia === 'F');
   }, [reporteResumen.items]);
 
+  // Matriz horizontal completa por días de clase impartidos (A, AP, APP, R, RP, J, F + % Asistencia + % Participación)
+  const courseMatrix = useMemo(() => {
+    const allAttForMateria = asistencias.filter((a) => a.fecha <= SEMESTER_CLOSING_DATE && matchesTargetMateria(a));
+    const allPartForMateria = participaciones.filter((p) => p.fecha <= SEMESTER_CLOSING_DATE && matchesTargetMateria(p));
+
+    // Deduplicar alumnos priorizando matrículas reales de Supabase sobre sintéticas (LAC-2026-xxx / TUR-2026-xxx)
+    const rawStudents = reporteResumen.items.map((it) => ({
+      id: it.alumnoId,
+      name: it.nombreCompleto,
+      student_code: it.matricula,
+    }));
+    const realFirst = [
+      ...rawStudents.filter((s) => !/^(LAC|TUR|LCDN)-2026-\d+$/i.test(s.student_code)),
+      ...rawStudents.filter((s) => /^(LAC|TUR|LCDN)-2026-\d+$/i.test(s.student_code)),
+    ];
+    const dedupStudents: Array<{ id: string; name: string; student_code: string }> = [];
+    realFirst.forEach((st) => {
+      const exists = dedupStudents.some(
+        (ex) => ex.student_code === st.student_code || namesMatchStudent(ex.name, st.name)
+      );
+      if (!exists) dedupStudents.push(st);
+    });
+    dedupStudents.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+    // Fechas con clase impartida registradas hasta el 18 de diciembre
+    const recordedSet = new Set<string>();
+    allAttForMateria.forEach((a) => {
+      if (a.fecha && a.fecha <= SEMESTER_CLOSING_DATE) recordedSet.add(a.fecha);
+    });
+    allPartForMateria.forEach((p) => {
+      if (p.fecha && p.fecha <= SEMESTER_CLOSING_DATE) recordedSet.add(p.fecha);
+    });
+
+    let datesList = Array.from(recordedSet).sort();
+    if (datesList.length === 0) {
+      const cfg = findGoogleSheetConfig(selectedMateria, selectedGrupo);
+      datesList = (cfg?.classDates || []).filter((d) => d <= SEMESTER_CLOSING_DATE);
+    }
+
+    return generateGroupMatrixData({
+      students: dedupStudents,
+      dates: datesList,
+      asistencias: allAttForMateria,
+      participaciones: allPartForMateria,
+      materia: selectedMateria,
+      grupo: selectedGrupo,
+      closingDate: SEMESTER_CLOSING_DATE,
+    });
+  }, [reporteResumen.items, asistencias, participaciones, selectedMateria, selectedGrupo]);
+
+  const impartedMatrixDates = useMemo(() => {
+    const withRollCall = courseMatrix.dates.filter((d) => courseMatrix.dateStats[d]?.hasRollCall);
+    return withRollCall.length > 0 ? withRollCall : courseMatrix.dates;
+  }, [courseMatrix]);
+
+  const filteredMatrixRows = useMemo(() => {
+    if (!searchQuery.trim()) return courseMatrix.rows;
+    const q = norm(searchQuery);
+    return courseMatrix.rows.filter(
+      (r) => norm(r.nombre).includes(q) || norm(r.matricula).includes(q)
+    );
+  }, [courseMatrix.rows, searchQuery]);
+
   // Manejadores de exportación
   const handleExportAllGoogleSheets = () => {
     try {
@@ -595,9 +663,11 @@ export default function AttendanceParticipationReport({
 
   const handleExportExcel = () => {
     try {
-      exportReporteToExcel(reporteResumen);
-      setToastMessage('✅ Reporte descargado exitosamente en formato Excel (.xlsx)');
-      setTimeout(() => setToastMessage(null), 4000);
+      exportReporteToExcel(reporteResumen, courseMatrix);
+      setToastMessage(
+        `✅ Excel descargado con ${impartedMatrixDates.length} días de clase (A / AP) y porcentajes horizontales de Asistencia y Participación`
+      );
+      setTimeout(() => setToastMessage(null), 5000);
     } catch (err) {
       console.error(err);
       alert('Error al exportar a Excel');
@@ -617,8 +687,8 @@ export default function AttendanceParticipationReport({
 
   const handleExportCSV = () => {
     try {
-      exportReporteToCSV(reporteResumen);
-      setToastMessage('📥 Reporte exportado a CSV');
+      exportReporteToCSV(reporteResumen, courseMatrix);
+      setToastMessage('📥 Reporte exportado a CSV con días de clase (A / AP) y porcentajes');
       setTimeout(() => setToastMessage(null), 4000);
     } catch (err) {
       console.error(err);
@@ -1171,7 +1241,164 @@ export default function AttendanceParticipationReport({
 
       </div>
 
-      {/* TABLA DETALLADA DE ASISTENCIA Y PARTICIPACIÓN */}
+      {/* SELECTOR DE VISTA DE TABLA: SÁBANA POR DÍAS DE CLASE (A / AP + %) VS DETALLE DIARIO */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 print:hidden">
+        <div className="inline-flex p-1 rounded-2xl bg-black/60 border border-white/10 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setTableViewMode('matrix')}
+            className={`px-3.5 py-2 rounded-xl transition-all flex items-center space-x-2 cursor-pointer ${
+              tableViewMode === 'matrix'
+                ? 'bg-emerald-500 text-black font-black shadow-lg shadow-emerald-500/30'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>📅 Días de Clase (A / AP + Porcentajes)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTableViewMode('daily')}
+            className={`px-3.5 py-2 rounded-xl transition-all flex items-center space-x-2 cursor-pointer ${
+              tableViewMode === 'daily'
+                ? 'bg-cyan-600 text-white font-bold shadow-lg shadow-cyan-600/30'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>📋 Detalle de Sesión Única</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">A = Asistencia</span>
+          <span className="px-2 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-500/40">AP = Asistencia + Part.</span>
+          <span className="px-2 py-0.5 rounded bg-yellow-400 text-black font-black">APP = 2 Part.</span>
+          <span className="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">R / RP = Retardo</span>
+          <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">J = Justificado</span>
+          <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">F = Falta</span>
+        </div>
+      </div>
+
+      {/* TABLA 1: SÁBANA HORIZONTAL POR DÍAS DE CLASE CON LETRAS A / AP Y PORCENTAJES AL FINAL */}
+      {tableViewMode === 'matrix' && (
+        <div className="bg-[#090E1A] border border-emerald-500/30 rounded-3xl overflow-hidden shadow-2xl">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-[#0C1B33] text-gray-300 uppercase text-[10px] font-black border-b border-emerald-500/30">
+                <tr>
+                  <th className="p-3 text-center w-10 border-r border-white/10 sticky left-0 bg-[#0C1B33] z-20">#</th>
+                  <th className="p-3 w-28 border-r border-white/10 sticky left-10 bg-[#0C1B33] z-20">Matrícula</th>
+                  <th className="p-3 min-w-[200px] border-r border-white/10 sticky left-38 bg-[#0C1B33] z-20">Alumno</th>
+                  {impartedMatrixDates.map((d) => (
+                    <th key={d} className="p-2 text-center min-w-[62px] border-r border-white/10 whitespace-nowrap text-cyan-200">
+                      {formatDateColumnLabel(d)}
+                    </th>
+                  ))}
+                  <th className="p-2.5 text-center bg-emerald-950/50 text-emerald-300 border-r border-white/10">A</th>
+                  <th className="p-2.5 text-center bg-amber-950/40 text-amber-300 border-r border-white/10">R</th>
+                  <th className="p-2.5 text-center bg-blue-950/40 text-blue-300 border-r border-white/10">J</th>
+                  <th className="p-2.5 text-center bg-rose-950/40 text-rose-300 border-r border-white/10">F</th>
+                  <th className="p-2.5 text-center bg-amber-950/50 text-amber-200 border-r border-white/10 whitespace-nowrap">Part. (AP)</th>
+                  <th className="p-2.5 text-center bg-emerald-500/20 text-emerald-300 border-r border-white/10 whitespace-nowrap">% Asistencia</th>
+                  <th className="p-2.5 text-center bg-amber-500/20 text-amber-300 whitespace-nowrap">% Participación</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 font-mono text-xs">
+                {filteredMatrixRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={impartedMatrixDates.length + 10} className="py-10 text-center text-gray-400 italic">
+                      No se encontraron estudiantes para esta materia.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMatrixRows.map((st) => (
+                    <tr key={st.id} className="hover:bg-white/[0.04] transition-colors">
+                      <td className="p-2.5 text-center text-gray-400 border-r border-white/10 sticky left-0 bg-[#090E1A] z-10">{st.num}</td>
+                      <td className="p-2.5 text-amber-300 font-bold border-r border-white/10 sticky left-10 bg-[#090E1A] z-10 whitespace-nowrap">{st.matricula}</td>
+                      <td className="p-2.5 font-sans font-bold text-white border-r border-white/10 sticky left-38 bg-[#090E1A] z-10 whitespace-nowrap">{st.nombre}</td>
+                      {impartedMatrixDates.map((d) => {
+                        const cell = st.dates[d];
+                        const code = (cell?.rawCode || '').toUpperCase();
+                        const badgeClass =
+                          code === 'APP'
+                            ? 'bg-yellow-400 text-black font-black border-yellow-300'
+                            : code === 'AP'
+                            ? 'bg-amber-500/25 text-amber-300 font-extrabold border-amber-500/50'
+                            : code === 'A'
+                            ? 'bg-emerald-500/20 text-emerald-300 font-bold border-emerald-500/40'
+                            : code === 'RP' || code === 'RPP'
+                            ? 'bg-amber-600/30 text-amber-200 font-bold border-amber-500/50'
+                            : code === 'R'
+                            ? 'bg-yellow-500/20 text-yellow-300 font-bold border-yellow-500/40'
+                            : code === 'J'
+                            ? 'bg-blue-500/20 text-blue-300 font-bold border-blue-500/40'
+                            : code === 'F'
+                            ? 'bg-rose-500/20 text-rose-300 font-bold border-rose-500/40'
+                            : 'text-gray-600 border-transparent';
+                        return (
+                          <td key={d} className="p-1.5 text-center border-r border-white/10">
+                            {code ? (
+                              <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] border ${badgeClass}`}>
+                                {code}
+                              </span>
+                            ) : (
+                              <span className="text-gray-600">—</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="p-2.5 text-center text-emerald-300 font-bold bg-emerald-950/20 border-r border-white/10">{st.totalAsistencias}</td>
+                      <td className="p-2.5 text-center text-amber-300 bg-amber-950/15 border-r border-white/10">{st.totalRetardos}</td>
+                      <td className="p-2.5 text-center text-blue-300 bg-blue-950/15 border-r border-white/10">{st.totalJustificados}</td>
+                      <td className="p-2.5 text-center text-rose-300 bg-rose-950/15 border-r border-white/10">{st.totalFaltas}</td>
+                      <td className="p-2.5 text-center text-amber-200 font-bold bg-amber-950/20 border-r border-white/10">{st.totalParticipaciones}</td>
+                      <td className="p-2.5 text-center font-black bg-emerald-500/10 border-r border-white/10 text-emerald-300">
+                        {st.porcentajeAsistencia.toFixed(1)}%
+                      </td>
+                      <td className="p-2.5 text-center font-black bg-amber-500/10 text-amber-300">
+                        {st.porcentajeParticipacion.toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              <tfoot className="bg-[#0C1B33] text-xs font-black border-t border-emerald-500/30">
+                <tr>
+                  <td colSpan={3} className="p-3 text-right uppercase text-gray-300 border-r border-white/10 sticky left-0 bg-[#0C1B33] z-20">
+                    Promedio / Totales ({impartedMatrixDates.length} días):
+                  </td>
+                  {impartedMatrixDates.map((d) => {
+                    const ds = courseMatrix.dateStats[d];
+                    return (
+                      <td key={d} className="p-1.5 text-center text-[10px] border-r border-white/10">
+                        {ds?.hasRollCall ? (
+                          <>
+                            <div className="text-emerald-400">{ds.presentes}A</div>
+                            {ds.participaciones > 0 && <div className="text-amber-400 text-[9px]">★{ds.participaciones}</div>}
+                          </>
+                        ) : (
+                          <span className="text-gray-600">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                  <td className="p-2.5 text-center text-emerald-300 bg-emerald-950/40 border-r border-white/10">{courseMatrix.rows.reduce((s, r) => s + r.totalAsistencias, 0)}</td>
+                  <td className="p-2.5 text-center text-amber-300 bg-amber-950/30 border-r border-white/10">{courseMatrix.rows.reduce((s, r) => s + r.totalRetardos, 0)}</td>
+                  <td className="p-2.5 text-center text-blue-300 bg-blue-950/30 border-r border-white/10">{courseMatrix.rows.reduce((s, r) => s + r.totalJustificados, 0)}</td>
+                  <td className="p-2.5 text-center text-rose-300 bg-rose-950/30 border-r border-white/10">{courseMatrix.rows.reduce((s, r) => s + r.totalFaltas, 0)}</td>
+                  <td className="p-2.5 text-center text-amber-200 bg-amber-950/40 border-r border-white/10">{courseMatrix.rows.reduce((s, r) => s + r.totalParticipaciones, 0)}</td>
+                  <td className="p-2.5 text-center text-emerald-300 bg-emerald-500/20 border-r border-white/10">{courseMatrix.promedioAsistenciaGlobal.toFixed(1)}%</td>
+                  <td className="p-2.5 text-center text-amber-300 bg-amber-500/20">{courseMatrix.promedioParticipacionGlobal.toFixed(1)}%</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TABLA 2: DETALLADA DE SESIÓN ÚNICA */}
+      {tableViewMode === 'daily' && (
       <div className="bg-[#090E1A] border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1360,6 +1587,7 @@ export default function AttendanceParticipationReport({
           </div>
         </div>
       </div>
+      )}
 
     </div>
   );

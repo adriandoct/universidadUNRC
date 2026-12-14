@@ -294,27 +294,28 @@ export default function GroupBackupSpreadsheet({
     }
   };
 
-  // Estilo visual de celda según el código oficial de la UNRC
+  // Estilo visual de celda según el código oficial de la UNRC (case-insensitive: A, AP, APP, R, RP, RPP, J, F)
   const getCellBadgeStyle = (code: string) => {
-    if (!code) {
+    const c = (code || '').toUpperCase();
+    if (!c) {
       return 'bg-white/5 text-gray-500 border-white/10';
     }
-    if (code === 'App') {
+    if (c === 'APP') {
       return 'bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-black border-amber-300 shadow-md shadow-amber-400/30';
     }
-    if (code === 'Ap') {
+    if (c === 'AP') {
       return 'bg-amber-500/25 text-amber-300 font-extrabold border-amber-500/50';
     }
-    if (code === 'A') {
+    if (c === 'A') {
       return 'bg-emerald-500/20 text-emerald-300 font-bold border-emerald-500/40';
     }
-    if (code === 'Rp' || code === 'Rpp') {
+    if (c === 'RP' || c === 'RPP') {
       return 'bg-amber-600/30 text-amber-200 font-bold border-amber-500/50';
     }
-    if (code === 'R') {
+    if (c === 'R') {
       return 'bg-yellow-500/20 text-yellow-300 font-bold border-yellow-500/40';
     }
-    if (code === 'J') {
+    if (c === 'J') {
       return 'bg-blue-500/20 text-blue-300 font-bold border-blue-500/40';
     }
     return 'bg-rose-500/20 text-rose-300 font-bold border-rose-500/40'; // F
