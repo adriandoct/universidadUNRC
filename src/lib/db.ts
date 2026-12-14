@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getTijuanaDateString, getTijuanaTimeString } from './tijuanaTime';
-import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync } from './googleSheetsSync';
+import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync } from './googleSheetsSync';
 
 // User Roles
 export type UserRole = 'alumno' | 'docente' | 'administrador';
@@ -813,13 +813,13 @@ const initLocalStorage = () => {
     }
   }
 
-  // Auto-migration & seed: Official students for LCDN groups
-  if (!localStorage.getItem('unrc_lcdn_students_v2_synced')) {
+  // Auto-migration v5: Seed real LCDN 201 (Programación para la Ciencia de Datos) official records & purge synthetic LCDN-2026-xxx dummies
+  if (!localStorage.getItem('unrc_ciencia_datos_official_v5')) {
     try {
-      seedLcdnStudentsSync();
-      localStorage.setItem('unrc_lcdn_students_v2_synced', 'true');
+      seedCienciaDatosDataSync(true);
+      localStorage.setItem('unrc_ciencia_datos_official_v5', 'true');
     } catch (e) {
-      console.warn('Error during auto-seed of LCDN students:', e);
+      console.warn('Error during auto-seed v5 ciencia de datos:', e);
     }
   }
 

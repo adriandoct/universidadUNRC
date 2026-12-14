@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { OFFICIAL_GOOGLE_SHEETS_REGISTRY, HOSPEDAJE_STUDENTS_OFFICIAL, LAC_STUDENTS_OFFICIAL } from '@/lib/googleSheetsSync';
+import {
+  OFFICIAL_GOOGLE_SHEETS_REGISTRY,
+  HOSPEDAJE_STUDENTS_OFFICIAL,
+  LAC_STUDENTS_OFFICIAL,
+  CIENCIA_DATOS_STUDENTS_OFFICIAL,
+  CIENCIA_DATOS_OFFICIAL_DATES
+} from '@/lib/googleSheetsSync';
 
 export async function GET(req: NextRequest) {
   try {
@@ -116,6 +122,22 @@ export async function GET(req: NextRequest) {
           totalStudents: LAC_STUDENTS_OFFICIAL.length,
           dates: config.classDates,
           students: LAC_STUDENTS_OFFICIAL.map((s) => ({
+            num: s.num,
+            rawName: s.rawName,
+            records: s.records,
+          })),
+        });
+      } else if (config.id === 'ciencia_datos') {
+        results.push({
+          courseId: config.id,
+          materia: config.materia,
+          grupo: config.grupo,
+          sheetId: config.sheetId,
+          sheetUrl: config.sheetUrl,
+          source: 'embedded_official_dataset',
+          totalStudents: CIENCIA_DATOS_STUDENTS_OFFICIAL.length,
+          dates: CIENCIA_DATOS_OFFICIAL_DATES,
+          students: CIENCIA_DATOS_STUDENTS_OFFICIAL.map((s) => ({
             num: s.num,
             rawName: s.rawName,
             records: s.records,
