@@ -1974,14 +1974,27 @@ export function generateGroupMatrixData(params: {
   grupo?: string;
   closingDate?: string;
 }): GroupMatrixSummary {
-  const { students, asistencias, participaciones, closingDate = SEMESTER_CLOSING_DATE } = params;
+  const { students, closingDate = SEMESTER_CLOSING_DATE } = params;
+  const normFecha = (f?: string) => (f ? String(f).trim().slice(0, 10) : '');
+  const asistencias = params.asistencias.map((a) => ({ ...a, fecha: normFecha(a.fecha) }));
+  const participaciones = params.participaciones.map((p) => ({ ...p, fecha: normFecha(p.fecha) }));
 
-  // Filtrar fechas válidas hasta la fecha de cierre (18 de diciembre)
-  const dates = Array.from(
-    new Set(
-      params.dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= closingDate)
-    )
-  ).sort();
+  // Unir fechas proporcionadas con cualquier fecha real presente en asistencias/participaciones de estos alumnos (hasta 18 dic)
+  const datePool = new Set<string>(
+    params.dates.map(normFecha).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= closingDate)
+  );
+  asistencias.forEach((a) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(a.fecha) && a.fecha <= closingDate && students.some((st) => recordBelongsToStudent(a, st))) {
+      datePool.add(a.fecha);
+    }
+  });
+  participaciones.forEach((p) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(p.fecha) && p.fecha <= closingDate && students.some((st) => recordBelongsToStudent(p, st))) {
+      datePool.add(p.fecha);
+    }
+  });
+
+  const dates = Array.from(datePool).sort();
 
   const dateStats: GroupMatrixSummary['dateStats'] = {};
   const dateHasRollCall: Record<string, boolean> = {};
@@ -2661,24 +2674,42 @@ export function exportAllCoursesGoogleSheetsWorkbook(params: {
 
     studentsList.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
-    // 2. Filtrar asistencias y participaciones correspondientes a esta materia/grupo
+    // 2. Filtrar asistencias y participaciones correspondientes a esta materia/grupo.
+    // Normaliza fechas ISO (YYYY-MM-DD...) y NUNCA descarta un registro que pertenece a un alumno del grupo
+    // salvo que indique explícitamente otra materia distinta.
+    const otherCoursesKeywords = orderedCourses
+      .filter((oc) => oc.id !== config.id)
+      .flatMap((oc) => oc.materiaKeywords.map((k) => norm(k)));
+
+    const normalizeFecha = (f?: string) => (f ? String(f).trim().slice(0, 10) : '');
+
     const belongsToCourse = (rec: { materia?: string; grupo_id?: string; curso_id?: string; alumno_id?: string; alumno?: any }) => {
       const rm = norm(rec.materia);
       const rg = norm(rec.grupo_id);
       const rc = norm(rec.curso_id);
 
+      const matchesStudent = studentsList.some((st) => recordBelongsToStudent(rec, st));
+
       if (rg && (rg === grpNorm || config.grupoKeywords.some((k) => rg.includes(norm(k))))) return true;
       if (rc && (rc.includes(norm(config.id)) || config.grupoKeywords.some((k) => rc.includes(norm(k))))) return true;
       if (rm && config.materiaKeywords.some((k) => rm.includes(norm(k)))) return true;
 
-      // Si coincide el alumno y el registro no pertenece explícitamente a otra materia
-      const matchesStudent = studentsList.some((st) => recordBelongsToStudent(rec, st));
-      if (matchesStudent && !rm && !rg && !rc) return true;
+      // Si el alumno pertenece a este grupo (cada alumno UNRC pertenece a 1 solo grupo con el docente),
+      // incluir su registro siempre que no esté etiquetado explícitamente con otra materia diferente.
+      if (matchesStudent) {
+        const explicitlyOtherMateria =
+          rm.length > 0 && otherCoursesKeywords.some((ok) => ok.length >= 4 && rm.includes(ok));
+        if (!explicitlyOtherMateria) return true;
+      }
       return false;
     };
 
-    const courseAsistencias = allAsistencias.filter((a) => a.fecha <= closingDate && belongsToCourse(a));
-    const courseParticipaciones = allParticipaciones.filter((p) => p.fecha <= closingDate && belongsToCourse(p));
+    const courseAsistencias = allAsistencias
+      .map((a) => ({ ...a, fecha: normalizeFecha(a.fecha) }))
+      .filter((a) => a.fecha && a.fecha <= closingDate && belongsToCourse(a));
+    const courseParticipaciones = allParticipaciones
+      .map((p) => ({ ...p, fecha: normalizeFecha(p.fecha) }))
+      .filter((p) => p.fecha && p.fecha <= closingDate && belongsToCourse(p));
 
     // 3. Unir fechas programadas (hasta 18 dic) con cualquier fecha real con pase de lista (hasta 18 dic)
     const datesSet = new Set<string>(config.classDates.filter((d) => d <= closingDate));

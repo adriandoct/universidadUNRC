@@ -97,6 +97,80 @@ export default function AttendanceParticipationReport({
   const [statusFilter, setStatusFilter] = useState<'all' | 'A' | 'R' | 'F' | 'J' | 'con_participacion' | 'sin_participacion'>('all');
   const [tableViewMode, setTableViewMode] = useState<'matrix' | 'daily'>('matrix');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+
+  // Diagnóstico en tiempo real: qué fechas existen en este navegador (localStorage) + Supabase
+  const browserAudit = useMemo(() => {
+    const normD = (f?: string) => (f ? String(f).trim().slice(0, 10) : '');
+    const allDates = new Set<string>();
+    const postOct17Dates = new Set<string>();
+    asistencias.forEach((a) => {
+      const d = normD(a.fecha);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= SEMESTER_CLOSING_DATE) {
+        allDates.add(d);
+        if (d > '2026-10-17') postOct17Dates.add(d);
+      }
+    });
+    participaciones.forEach((p) => {
+      const d = normD(p.fecha);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= SEMESTER_CLOSING_DATE) {
+        allDates.add(d);
+        if (d > '2026-10-17') postOct17Dates.add(d);
+      }
+    });
+    const sortedAll = Array.from(allDates).sort();
+    const sortedPost = Array.from(postOct17Dates).sort();
+    return {
+      totalAsist: asistencias.length,
+      totalPart: participaciones.length,
+      firstDate: sortedAll[0] || null,
+      lastDate: sortedAll[sortedAll.length - 1] || null,
+      totalDates: sortedAll.length,
+      postOct17Count: sortedPost.length,
+      postOct17Dates: sortedPost,
+    };
+  }, [asistencias, participaciones]);
+
+  const handleBackupBrowserToSupabase = async () => {
+    try {
+      setIsSyncingCloud(true);
+      const validAsist = asistencias
+        .filter((a) => a.fecha && a.fecha <= SEMESTER_CLOSING_DATE && a.estado)
+        .map((a) => ({
+          alumno_id: a.alumno_id,
+          estado: a.estado!,
+          fecha: String(a.fecha).slice(0, 10),
+          curso_id: a.curso_id || a.grupo_id,
+          materia: a.materia,
+          observaciones: a.observaciones,
+        }));
+      const validPart = participaciones
+        .filter((p) => p.fecha && p.fecha <= SEMESTER_CLOSING_DATE && p.tipo)
+        .map((p) => ({
+          alumno_id: p.alumno_id,
+          tipo: p.tipo,
+          fecha: String(p.fecha).slice(0, 10),
+          curso_id: p.curso_id || p.grupo_id,
+          materia: p.materia,
+          observaciones: p.observaciones,
+        }));
+
+      if (validAsist.length > 0) {
+        await db.registrarAsistenciasLote(validAsist);
+      }
+      if (validPart.length > 0) {
+        await db.registrarParticipacionesLote(validPart);
+      }
+      setToastMessage(
+        `☁️ Respaldo enviado a Supabase: ${validAsist.length} asistencias y ${validPart.length} participaciones sincronizadas.`
+      );
+      setTimeout(() => setToastMessage(null), 6000);
+    } catch (err: any) {
+      alert(`Error al respaldar a Supabase: ${err?.message || err}`);
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
 
   // Carga de datos inicial con auto-recuperación de registros históricos
   const loadData = async (forceSync = false) => {
@@ -579,8 +653,7 @@ export default function AttendanceParticipationReport({
 
   // Matriz horizontal completa por días de clase impartidos (A, AP, APP, R, RP, J, F + % Asistencia + % Participación)
   const courseMatrix = useMemo(() => {
-    const allAttForMateria = asistencias.filter((a) => a.fecha <= SEMESTER_CLOSING_DATE && matchesTargetMateria(a));
-    const allPartForMateria = participaciones.filter((p) => p.fecha <= SEMESTER_CLOSING_DATE && matchesTargetMateria(p));
+    const normD = (f?: string) => (f ? String(f).trim().slice(0, 10) : '');
 
     // Deduplicar alumnos priorizando matrículas reales de Supabase sobre sintéticas (LAC-2026-xxx / TUR-2026-xxx)
     const rawStudents = reporteResumen.items.map((it) => ({
@@ -600,6 +673,28 @@ export default function AttendanceParticipationReport({
       if (!exists) dedupStudents.push(st);
     });
     dedupStudents.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+    // Incluir TODOS los registros que coinciden con la materia O con algún alumno de este grupo (para nunca perder pases Oct-Dic)
+    const matchesStudentInGroup = (rec: { alumno_id?: string; alumno?: Alumno }) =>
+      dedupStudents.some(
+        (st) =>
+          rec.alumno_id === st.id ||
+          rec.alumno_id === st.student_code ||
+          rec.alumno?.id === st.id ||
+          rec.alumno?.matricula === st.student_code ||
+          (rec.alumno &&
+            namesMatchStudent(
+              st.name,
+              `${rec.alumno.nombre} ${rec.alumno.apellido_paterno} ${rec.alumno.apellido_materno || ''}`
+            ))
+      );
+
+    const allAttForMateria = asistencias
+      .map((a) => ({ ...a, fecha: normD(a.fecha) }))
+      .filter((a) => a.fecha && a.fecha <= SEMESTER_CLOSING_DATE && (matchesTargetMateria(a) || matchesStudentInGroup(a)));
+    const allPartForMateria = participaciones
+      .map((p) => ({ ...p, fecha: normD(p.fecha) }))
+      .filter((p) => p.fecha && p.fecha <= SEMESTER_CLOSING_DATE && (matchesTargetMateria(p) || matchesStudentInGroup(p)));
 
     // Fechas con clase impartida registradas hasta el 18 de diciembre
     const recordedSet = new Set<string>();
@@ -1239,6 +1334,40 @@ export default function AttendanceParticipationReport({
           </button>
         </div>
 
+      </div>
+
+      {/* BANNER DE AUDITORÍA DE REGISTROS (NAVEGADOR + SUPABASE) */}
+      <div className={`p-4 rounded-2xl border text-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 print:hidden ${
+        browserAudit.postOct17Count > 0
+          ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
+          : 'bg-amber-950/30 border-amber-500/40 text-amber-200'
+      }`}>
+        <div className="space-y-1">
+          <div className="font-black flex items-center space-x-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>
+              Auditoría de pases detectados en este navegador + Supabase: {browserAudit.totalAsist} asistencias y {browserAudit.totalPart} participaciones ({browserAudit.firstDate || '—'} al {browserAudit.lastDate || '—'})
+            </span>
+          </div>
+          {browserAudit.postOct17Count > 0 ? (
+            <p className="text-[11px] text-emerald-200/90">
+              Se detectaron <strong>{browserAudit.postOct17Count} fechas posteriores al 17 oct</strong> ({browserAudit.postOct17Dates.join(', ')}). Ya se incluyen automáticamente en la tabla y en el Excel. Puedes respaldarlas a la nube ahora mismo.
+            </p>
+          ) : (
+            <p className="text-[11px] text-amber-200/90">
+              En este navegador y en Supabase solo hay registros hasta el <strong>{browserAudit.lastDate || '17 oct'}</strong> (no aparecen pases posteriores al 17 oct aquí). Si pasaste lista de <strong>octubre a diciembre</strong> en otro navegador (Chrome/Edge), en otro equipo/celular o en <code className="font-mono bg-black/40 px-1 rounded">localhost:3000</code>, abre esta página desde ese mismo navegador para recuperarlos y subirlos a Supabase.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={handleBackupBrowserToSupabase}
+          disabled={isSyncingCloud || (browserAudit.totalAsist === 0 && browserAudit.totalPart === 0)}
+          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs shrink-0 transition-all cursor-pointer disabled:opacity-50"
+          title="Subir a Supabase todos los registros de asistencia y participación guardados en este navegador"
+        >
+          {isSyncingCloud ? 'Subiendo a Supabase...' : '☁️ Respaldar Navegador a Supabase'}
+        </button>
       </div>
 
       {/* SELECTOR DE VISTA DE TABLA: SÁBANA POR DÍAS DE CLASE (A / AP + %) VS DETALLE DIARIO */}
