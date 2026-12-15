@@ -6,7 +6,9 @@ import {
   CIENCIA_DATOS_STUDENTS_OFFICIAL,
   CIENCIA_DATOS_OFFICIAL_DATES,
   ESTRUCTURA_DATOS_STUDENTS_OFFICIAL,
-  ESTRUCTURA_DATOS_OFFICIAL_DATES
+  ESTRUCTURA_DATOS_OFFICIAL_DATES,
+  NOSQL_STUDENTS_OFFICIAL,
+  NOSQL_OFFICIAL_DATES
 } from '@/lib/googleSheetsSync';
 
 export async function GET(req: NextRequest) {
@@ -156,6 +158,22 @@ export async function GET(req: NextRequest) {
           totalStudents: ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.length,
           dates: ESTRUCTURA_DATOS_OFFICIAL_DATES,
           students: ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.map((s) => ({
+            num: s.num,
+            rawName: s.rawName,
+            records: s.records,
+          })),
+        });
+      } else if (config.id === 'nosql') {
+        results.push({
+          courseId: config.id,
+          materia: config.materia,
+          grupo: config.grupo,
+          sheetId: config.sheetId,
+          sheetUrl: config.sheetUrl,
+          source: 'embedded_official_dataset',
+          totalStudents: NOSQL_STUDENTS_OFFICIAL.length,
+          dates: NOSQL_OFFICIAL_DATES,
+          students: NOSQL_STUDENTS_OFFICIAL.map((s) => ({
             num: s.num,
             rawName: s.rawName,
             records: s.records,

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getTijuanaDateString, getTijuanaTimeString } from './tijuanaTime';
-import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync, seedEstructuraDatosDataSync, namesMatchStudent } from './googleSheetsSync';
+import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync, seedEstructuraDatosDataSync, seedNosqlDataSync, namesMatchStudent } from './googleSheetsSync';
 
 // User Roles
 export type UserRole = 'alumno' | 'docente' | 'administrador';
@@ -830,6 +830,16 @@ const initLocalStorage = () => {
       localStorage.setItem('unrc_estructura_datos_official_v6', 'true');
     } catch (e) {
       console.warn('Error during auto-seed v6 estructura de datos:', e);
+    }
+  }
+
+  // Auto-migration v7: Seed real LCDN 401 (Bases de Datos NOSQL) official records from Google Sheet (8 sep - 6 oct)
+  if (!localStorage.getItem('unrc_nosql_official_v7')) {
+    try {
+      seedNosqlDataSync(true);
+      localStorage.setItem('unrc_nosql_official_v7', 'true');
+    } catch (e) {
+      console.warn('Error during auto-seed v7 nosql:', e);
     }
   }
 

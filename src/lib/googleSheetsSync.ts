@@ -752,6 +752,80 @@ export const ESTRUCTURA_DATOS_STUDENTS_OFFICIAL: HospedajeStudentRaw[] = [
   },
 ];
 
+// ============================================================================
+// DATASET OFICIAL: LCDN 401 BASES DE DATOS NOSQL (6 ALUMNOS ACTIVOS EN HOJA)
+// Obtenido directamente de la Hoja de Cálculo Oficial LCDN Bases de datos NOSQL 2026-2 + Supabase UNRC
+// ============================================================================
+
+export const NOSQL_OFFICIAL_DATES: string[] = [
+  '2026-09-08', // 8 sep
+  '2026-09-10', // 10 sep
+  '2026-09-15', // 15 sep
+  '2026-09-17', // 17 sep
+  '2026-09-22', // 22 sep
+  '2026-09-24', // 24 sep
+  '2026-09-29', // 29 sep
+  '2026-10-01', // 1 oct
+  '2026-10-06', // 6 oct
+];
+
+export const NOSQL_STUDENTS_OFFICIAL: HospedajeStudentRaw[] = [
+  {
+    num: 1,
+    rawName: 'STEPHANIE',
+    nombre: 'STEPHANIE JOANNA',
+    apellidoPaterno: 'VALENCIA',
+    apellidoMaterno: 'REYES',
+    matricula: '25122587-1',
+    records: ['A', 'AP', '', 'A', 'A', 'A', 'A', 'Ap', 'A'],
+  },
+  {
+    num: 2,
+    rawName: 'Daniel Cruz',
+    nombre: 'JOSE DANIEL',
+    apellidoPaterno: 'CRUZ',
+    apellidoMaterno: 'PONCE',
+    matricula: '25100771-1',
+    records: ['A', 'AP', 'A', 'Ap', 'A', 'A', 'A', 'Ap', 'A'],
+  },
+  {
+    num: 3,
+    rawName: 'Gio Espi',
+    nombre: 'GIOVANA',
+    apellidoPaterno: 'ESPINOSA',
+    apellidoMaterno: 'PEREGRINO',
+    matricula: '25101168-1',
+    records: ['R', 'AP', 'A', '', 'A', 'A', 'A', 'Ap', 'A'],
+  },
+  {
+    num: 4,
+    rawName: 'Edith Reyes',
+    nombre: 'EDITH ABIGAIL',
+    apellidoPaterno: 'REYES',
+    apellidoMaterno: 'PÉREZ',
+    matricula: '25100274-1',
+    records: ['J', 'AP', 'A', 'A', 'A', 'A', 'A', 'Ap', 'A'],
+  },
+  {
+    num: 5,
+    rawName: 'Jose Alberto Robles Anguiano',
+    nombre: 'JOSE ALBERTO',
+    apellidoPaterno: 'ROBLES',
+    apellidoMaterno: 'ANGUIANO',
+    matricula: '25100890-1',
+    records: ['R', '', 'A', 'Ap', '', 'A', '', '', ''],
+  },
+  {
+    num: 6,
+    rawName: 'Daniel Ruffo',
+    nombre: 'DANIEL',
+    apellidoPaterno: 'RUFFO',
+    apellidoMaterno: 'GODINEZ',
+    matricula: '25100025-1',
+    records: ['A', 'A', 'A', 'Ap', '', 'A', 'A', 'Ap', 'A'],
+  },
+];
+
 export interface DecodedCell {
   estadoAsistencia: EstadoAsistencia | null;
   participacionTipo: 'AP' | 'RP' | null;
@@ -1642,11 +1716,201 @@ export function seedEstructuraDatosDataSync(force = false): SyncStatsResult {
 }
 
 /**
+ * Sembrado y sincronización oficial de LCDN 401 (Bases de Datos NOSQL)
+ * usando los 6 alumnos reales con matrícula UNRC de la hoja oficial y sus 9 sesiones (8 sep - 6 oct).
+ */
+export function seedNosqlDataSync(force = false): SyncStatsResult {
+  if (!force && typeof window !== 'undefined' && localStorage.getItem('unrc_nosql_v1_official_synced')) {
+    return {
+      success: true,
+      source: 'embedded_official_dataset',
+      studentsCount: NOSQL_STUDENTS_OFFICIAL.length,
+      asistenciasCount: 0,
+      participacionesCount: 0,
+      totalPoints: 0,
+      datesCount: NOSQL_OFFICIAL_DATES.length,
+      message: 'Datos oficiales reales de LCDN 401 (Bases de Datos NOSQL) ya sincronizados.',
+    };
+  }
+
+  if (typeof window === 'undefined') {
+    return {
+      success: false,
+      source: 'embedded_official_dataset',
+      studentsCount: 0,
+      asistenciasCount: 0,
+      participacionesCount: 0,
+      totalPoints: 0,
+      datesCount: 0,
+      message: 'Operación no disponible en entorno de servidor',
+    };
+  }
+
+  const nosqlConfig = OFFICIAL_GOOGLE_SHEETS_REGISTRY.find((c) => c.id === 'nosql')!;
+
+  const rawAlumnos = localStorage.getItem('unrc_alumnos');
+  let alumnosList: Alumno[] = rawAlumnos ? JSON.parse(rawAlumnos) : [];
+  alumnosList = alumnosList.filter((a) => !/^LCDN-2026-\d+$/i.test(a.matricula || ''));
+
+  NOSQL_STUDENTS_OFFICIAL.forEach((st) => {
+    const existingIndex = alumnosList.findIndex(
+      (a) =>
+        a.matricula === st.matricula ||
+        namesMatchStudent(`${a.nombre} ${a.apellido_paterno} ${a.apellido_materno || ''}`, `${st.nombre} ${st.apellidoPaterno} ${st.apellidoMaterno}`)
+    );
+
+    if (existingIndex < 0) {
+      alumnosList.push({
+        id: `al-lcdn401-${st.matricula.toLowerCase()}`,
+        matricula: st.matricula,
+        nombre: st.nombre,
+        apellido_paterno: st.apellidoPaterno,
+        apellido_materno: st.apellidoMaterno,
+        email: `${st.nombre.toLowerCase().replace(/\s+/g, '.')}.${st.apellidoPaterno.toLowerCase()}@rcastellanos.cdmx.gob.mx`,
+        grado: '4° Semestre',
+        grupo: nosqlConfig.grupo,
+        carrera_id: 'c1111111-1111-1111-1111-111111111111',
+        carrera: nosqlConfig.carrera,
+        sede_id: 'sede-tij',
+        sede_nombre: 'Campus Tijuana',
+        tutor: 'Tutor UNRC',
+        telefono: '+526640000000',
+        estado_matricula: 'activo',
+        qr_code: st.matricula,
+        created_at: '2026-09-01T07:00:00.000Z',
+      });
+    }
+  });
+  localStorage.setItem('unrc_alumnos', JSON.stringify(alumnosList));
+
+  const rawAsist = localStorage.getItem('unrc_asistencias');
+  let asistList: Asistencia[] = rawAsist ? JSON.parse(rawAsist) : [];
+  const officialDatesSet = new Set(NOSQL_OFFICIAL_DATES);
+  const matriculasSet = new Set(NOSQL_STUDENTS_OFFICIAL.map((s) => s.matricula));
+
+  asistList = asistList.filter((a) => {
+    if (/^LCDN-2026-\d+$/i.test(a.alumno_id || '')) return false;
+    if (
+      (a.grupo_id === nosqlConfig.grupo || a.curso_id === nosqlConfig.id) &&
+      officialDatesSet.has(a.fecha) &&
+      matriculasSet.has(a.alumno_id)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  let asistenciasGenerated = 0;
+  NOSQL_STUDENTS_OFFICIAL.forEach((st) => {
+    const alumnoRef = alumnosList.find((a) => a.matricula === st.matricula);
+    st.records.forEach((rec, idx) => {
+      const fecha = NOSQL_OFFICIAL_DATES[idx];
+      if (!fecha) return;
+      const decoded = decodeSheetCell(rec);
+      if (!decoded.estadoAsistencia) return;
+
+      asistList.push({
+        id: `asist-lcdn401-${st.matricula.toLowerCase()}-${fecha}`,
+        alumno_id: st.matricula,
+        grupo_id: nosqlConfig.grupo,
+        curso_id: nosqlConfig.id,
+        materia: nosqlConfig.materia,
+        tipo: 'entrada',
+        estado: decoded.estadoAsistencia,
+        fecha,
+        hora: '07:00:00',
+        dispositivo: 'Sincronizador Google Sheets LCDN 401',
+        ubicacion: 'Campus Tijuana',
+        escaneado_por: nosqlConfig.docenteNombre,
+        observaciones:
+          decoded.estadoAsistencia === 'A'
+            ? `Presente (${decoded.rawSymbol || 'A'})`
+            : decoded.estadoAsistencia === 'R'
+            ? `Retardo (${decoded.rawSymbol})`
+            : decoded.estadoAsistencia === 'J'
+            ? 'Justificado oficial'
+            : 'Inasistencia oficial',
+        created_at: `${fecha}T07:00:00.000Z`,
+        alumno: alumnoRef,
+      });
+      asistenciasGenerated++;
+    });
+  });
+  localStorage.setItem('unrc_asistencias', JSON.stringify(asistList));
+
+  const rawPart = localStorage.getItem('unrc_participaciones');
+  let partList: Participacion[] = rawPart ? JSON.parse(rawPart) : [];
+  partList = partList.filter((p) => {
+    if (/^LCDN-2026-\d+$/i.test(p.alumno_id || '')) return false;
+    if (
+      (p.grupo_id === nosqlConfig.grupo || p.curso_id === nosqlConfig.id || p.materia === nosqlConfig.materia) &&
+      officialDatesSet.has(p.fecha) &&
+      matriculasSet.has(p.alumno_id)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  let participacionesGenerated = 0;
+  let totalPointsGenerated = 0;
+
+  NOSQL_STUDENTS_OFFICIAL.forEach((st) => {
+    const alumnoRef = alumnosList.find((a) => a.matricula === st.matricula);
+    st.records.forEach((rec, idx) => {
+      const fecha = NOSQL_OFFICIAL_DATES[idx];
+      if (!fecha) return;
+      const decoded = decodeSheetCell(rec);
+      if (!decoded.participacionTipo || decoded.participacionPuntos <= 0) return;
+
+      const partsToGenerate = decoded.participacionConteo >= 2 ? 2 : 1;
+      const pointsPerPart = decoded.participacionPuntos / partsToGenerate;
+
+      for (let pIdx = 1; pIdx <= partsToGenerate; pIdx++) {
+        partList.push({
+          id: `part-lcdn401-${st.matricula.toLowerCase()}-${fecha}-${pIdx}`,
+          alumno_id: st.matricula,
+          grupo_id: nosqlConfig.grupo,
+          curso_id: nosqlConfig.id,
+          materia: nosqlConfig.materia,
+          fecha,
+          tipo: decoded.participacionTipo,
+          puntos: pointsPerPart,
+          observaciones:
+            partsToGenerate > 1
+              ? `Participación ${pIdx}/2 en clase (${decoded.rawSymbol}) - ${nosqlConfig.materia}`
+              : `Participación destacada en clase (${decoded.rawSymbol}) - ${nosqlConfig.materia}`,
+          created_at: `${fecha}T07:15:00.000Z`,
+          alumno: alumnoRef,
+        });
+        participacionesGenerated++;
+        totalPointsGenerated += pointsPerPart;
+      }
+    });
+  });
+
+  localStorage.setItem('unrc_participaciones', JSON.stringify(partList));
+  localStorage.setItem('unrc_nosql_v1_official_synced', 'true');
+
+  return {
+    success: true,
+    source: 'embedded_official_dataset',
+    studentsCount: NOSQL_STUDENTS_OFFICIAL.length,
+    asistenciasCount: asistenciasGenerated,
+    participacionesCount: participacionesGenerated,
+    totalPoints: totalPointsGenerated,
+    datesCount: NOSQL_OFFICIAL_DATES.length,
+    message: `Sincronizados los 6 alumnos oficiales de Bases de Datos NOSQL (${asistenciasGenerated} asistencias y ${participacionesGenerated} participaciones).`,
+  };
+}
+
+/**
  * Sembrado de alumnos oficiales para grupos de Licenciatura en Ciencia de Datos para los Negocios (LCDN)
  */
 export function seedLcdnStudentsSync(): void {
   seedCienciaDatosDataSync(false);
   seedEstructuraDatosDataSync(false);
+  seedNosqlDataSync(false);
 }
 
 /**
@@ -1790,6 +2054,9 @@ export async function syncAllOfficialGoogleSheets(force: boolean = true): Promis
   // 4. Sincronizar LCDN 301 (Estructura de Datos - oficial real)
   const estructuraDatosResult = seedEstructuraDatosDataSync(force);
 
+  // 5. Sincronizar LCDN 401 (Bases de Datos NOSQL - oficial real)
+  const nosqlResult = seedNosqlDataSync(force);
+
   // 4. Intentar actualizar en vivo desde /api/google-sheets/fetch-live si estamos en el cliente
   if (typeof window !== 'undefined') {
     try {
@@ -1817,6 +2084,7 @@ export async function syncAllOfficialGoogleSheets(force: boolean = true): Promis
       lac_matematicas: lacResult,
       ciencia_datos: cienciaDatosResult,
       estructura_datos: estructuraDatosResult,
+      nosql: nosqlResult,
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   LAC_STUDENTS_OFFICIAL,
   CIENCIA_DATOS_STUDENTS_OFFICIAL,
   ESTRUCTURA_DATOS_STUDENTS_OFFICIAL,
+  NOSQL_STUDENTS_OFFICIAL,
   generateGroupMatrixData,
   namesMatchStudent,
   type CourseGoogleSheetConfig,
@@ -764,6 +765,10 @@ export function exportAllCoursesFinalGradesWorkbook(params: {
     } else if (config.id === 'estructura_datos') {
       ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.forEach((s) =>
         pushUnique({ id: `al-lcdn301-${s.matricula.toLowerCase()}`, name: `${s.nombre} ${s.apellidoPaterno} ${s.apellidoMaterno}`.trim(), student_code: s.matricula })
+      );
+    } else if (config.id === 'nosql') {
+      NOSQL_STUDENTS_OFFICIAL.forEach((s) =>
+        pushUnique({ id: `al-lcdn401-${s.matricula.toLowerCase()}`, name: `${s.nombre} ${s.apellidoPaterno} ${s.apellidoMaterno}`.trim(), student_code: s.matricula })
       );
     }
     studentsList.sort((a, b) => a.name.localeCompare(b.name, 'es'));
