@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getTijuanaDateString, getTijuanaTimeString } from './tijuanaTime';
-import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync, namesMatchStudent } from './googleSheetsSync';
+import { seedLacMatematicasDataSync, seedHospedajeDataSync, seedLcdnStudentsSync, seedCienciaDatosDataSync, seedEstructuraDatosDataSync, namesMatchStudent } from './googleSheetsSync';
 
 // User Roles
 export type UserRole = 'alumno' | 'docente' | 'administrador';
@@ -820,6 +820,16 @@ const initLocalStorage = () => {
       localStorage.setItem('unrc_ciencia_datos_official_v5', 'true');
     } catch (e) {
       console.warn('Error during auto-seed v5 ciencia de datos:', e);
+    }
+  }
+
+  // Auto-migration v6: Seed real LCDN 301 (Estructura de Datos) official records from Google Sheet (8 sep - 13 oct)
+  if (!localStorage.getItem('unrc_estructura_datos_official_v6')) {
+    try {
+      seedEstructuraDatosDataSync(true);
+      localStorage.setItem('unrc_estructura_datos_official_v6', 'true');
+    } catch (e) {
+      console.warn('Error during auto-seed v6 estructura de datos:', e);
     }
   }
 

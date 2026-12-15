@@ -419,7 +419,7 @@ export default function AttendanceSheet({
 
       // Helper robusto para emparejar grupo y materia
       const normText = (s?: string) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-      const normMat = normText(activeMateria || courseMateria || courseName);
+      const normMat = normText(courseMateria || activeMateria || courseName);
       const normGrp = normText(courseGrupo);
 
       // Filter participations relevant to this course and materia
@@ -436,11 +436,11 @@ export default function AttendanceSheet({
         if (normGrp.includes('tur') && pG.includes('tur')) return true;
         if (normGrp.includes('301') && pG.includes('301')) return true;
 
-        // Si el alumno está en la lista de alumnos del curso
+        // Si el alumno está en la lista de alumnos del curso (cada grupo UNRC tiene alumnos exclusivos)
         const studentMatch = students.some(
           (st) => st.id === p.alumno_id || st.student_code === p.alumno_id || st.student_code === p.alumno?.matricula
         );
-        if (studentMatch && (!pM || pM === normMat || normMat.includes(pM) || pM.includes(normMat))) {
+        if (studentMatch) {
           return true;
         }
 
@@ -462,11 +462,11 @@ export default function AttendanceSheet({
         if (normGrp.includes('tur') && aG.includes('tur')) return true;
         if (normGrp.includes('301') && aG.includes('301')) return true;
 
-        // Si el alumno pertenece a este curso
+        // Si el alumno pertenece a este curso (cada grupo UNRC tiene alumnos exclusivos)
         const studentMatch = students.some(
           (st) => st.id === a.alumno_id || st.student_code === a.alumno_id || st.student_code === a.alumno?.matricula
         );
-        if (studentMatch && (!aM || aM === normMat || normMat.includes(aM) || aM.includes(normMat))) {
+        if (studentMatch) {
           return true;
         }
 
@@ -514,7 +514,7 @@ export default function AttendanceSheet({
 
   useEffect(() => {
     reloadData();
-  }, [courseId, selectedDate, students, activeMateria]);
+  }, [courseId, selectedDate, students, courseMateria, courseGrupo, activeMateria]);
 
   // Función universal para registrar participación vía código de barras
   const handleRegisterBarcodeParticipation = async (

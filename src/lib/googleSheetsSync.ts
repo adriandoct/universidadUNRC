@@ -667,6 +667,91 @@ export const CIENCIA_DATOS_STUDENTS_OFFICIAL: HospedajeStudentRaw[] = [
   },
 ];
 
+// ============================================================================
+// DATASET OFICIAL: LCDN 301 ESTRUCTURA DE DATOS (7 ALUMNOS ACTIVOS EN HOJA)
+// Obtenido directamente de la Hoja de Cálculo Oficial LCDN Estructura de Datos + Supabase UNRC
+// ============================================================================
+
+export const ESTRUCTURA_DATOS_OFFICIAL_DATES: string[] = [
+  '2026-09-08', // 8 sep
+  '2026-09-10', // 10 sep
+  '2026-09-15', // 15 sep
+  '2026-09-17', // 17 sep
+  '2026-09-22', // 22 sep
+  '2026-09-24', // 24 sep
+  '2026-09-29', // 29 sep
+  '2026-10-01', // 1 oct
+  '2026-10-06', // 6 oct
+  '2026-10-08', // 8 oct
+  '2026-10-13', // 13 oct
+];
+
+export const ESTRUCTURA_DATOS_STUDENTS_OFFICIAL: HospedajeStudentRaw[] = [
+  {
+    num: 1,
+    rawName: 'Emili Janeht Armenta Mancinas',
+    nombre: 'EMILI JANEHT',
+    apellidoPaterno: 'ARMENTA',
+    apellidoMaterno: 'MANCINAS',
+    matricula: '25270701-2',
+    records: ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'Ap'],
+  },
+  {
+    num: 2,
+    rawName: 'Quintero Jacobo Chrissier Magdiel',
+    nombre: 'CHRISSIER MAGDIEL',
+    apellidoPaterno: 'QUINTERO',
+    apellidoMaterno: 'JACOBO',
+    matricula: '25248666-2',
+    records: ['A', 'AP', 'A', 'A', 'A', 'Ap', 'A', 'Ap', 'Ap', 'A', 'Ap'],
+  },
+  {
+    num: 3,
+    rawName: 'Ivan Medina',
+    nombre: 'ALVARO IVAN',
+    apellidoPaterno: 'MEDINA',
+    apellidoMaterno: 'MARTINEZ',
+    matricula: '25209978-2',
+    records: ['R', 'AP', 'A', '', 'A', 'A', 'A', 'A', 'Ap', 'A', 'Ap'],
+  },
+  {
+    num: 4,
+    rawName: 'Bardo Rojo',
+    nombre: 'BARDO USIEL',
+    apellidoPaterno: 'ROJO',
+    apellidoMaterno: 'MEDINA',
+    matricula: '25208457-2',
+    records: ['R', 'RP', 'A', '', 'A', '', 'A', 'Ap', 'A', '', ''],
+  },
+  {
+    num: 5,
+    rawName: 'Roselvina Mayeth Sanchez Dominguez',
+    nombre: 'ROSELVINA MAYETH',
+    apellidoPaterno: 'SANCHEZ',
+    apellidoMaterno: 'DOMINGUEZ',
+    matricula: '25210803-2',
+    records: ['A', '', '', 'A', '', '', '', 'R', '', 'R', ''],
+  },
+  {
+    num: 6,
+    rawName: 'LUIS ARMANDO TRICHE RAMIREZ',
+    nombre: 'LUIS ARMANDO',
+    apellidoPaterno: 'TRICHE',
+    apellidoMaterno: 'RAMIREZ',
+    matricula: '25251667-2',
+    records: ['R', 'AP', 'A', 'A', 'A', '', 'A', '', '', '', ''],
+  },
+  {
+    num: 7,
+    rawName: 'Florean Perez Yael',
+    nombre: 'JESUS YAEL',
+    apellidoPaterno: 'FLOREAN',
+    apellidoMaterno: 'PEREZ',
+    matricula: '25210628-2',
+    records: ['A', 'AP', 'A', '', 'A', 'A', 'A', 'Ap', 'A', 'A', 'Ap'],
+  },
+];
+
 export interface DecodedCell {
   estadoAsistencia: EstadoAsistencia | null;
   participacionTipo: 'AP' | 'RP' | null;
@@ -1368,10 +1453,200 @@ export function seedCienciaDatosDataSync(force = false): SyncStatsResult {
 }
 
 /**
+ * Sembrado y sincronización oficial de LCDN 301 (Estructura de Datos)
+ * usando los 7 alumnos reales con matrícula UNRC de la hoja oficial y sus 11 sesiones (8 sep - 13 oct).
+ */
+export function seedEstructuraDatosDataSync(force = false): SyncStatsResult {
+  if (!force && typeof window !== 'undefined' && localStorage.getItem('unrc_estructura_datos_v1_official_synced')) {
+    return {
+      success: true,
+      source: 'embedded_official_dataset',
+      studentsCount: ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.length,
+      asistenciasCount: 0,
+      participacionesCount: 0,
+      totalPoints: 0,
+      datesCount: ESTRUCTURA_DATOS_OFFICIAL_DATES.length,
+      message: 'Datos oficiales reales de LCDN 301 (Estructura de Datos) ya sincronizados.',
+    };
+  }
+
+  if (typeof window === 'undefined') {
+    return {
+      success: false,
+      source: 'embedded_official_dataset',
+      studentsCount: 0,
+      asistenciasCount: 0,
+      participacionesCount: 0,
+      totalPoints: 0,
+      datesCount: 0,
+      message: 'Operación no disponible en entorno de servidor',
+    };
+  }
+
+  const edConfig = OFFICIAL_GOOGLE_SHEETS_REGISTRY.find((c) => c.id === 'estructura_datos')!;
+
+  const rawAlumnos = localStorage.getItem('unrc_alumnos');
+  let alumnosList: Alumno[] = rawAlumnos ? JSON.parse(rawAlumnos) : [];
+  alumnosList = alumnosList.filter((a) => !/^LCDN-2026-\d+$/i.test(a.matricula || ''));
+
+  ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.forEach((st) => {
+    const existingIndex = alumnosList.findIndex(
+      (a) =>
+        a.matricula === st.matricula ||
+        namesMatchStudent(`${a.nombre} ${a.apellido_paterno} ${a.apellido_materno || ''}`, `${st.nombre} ${st.apellidoPaterno} ${st.apellidoMaterno}`)
+    );
+
+    if (existingIndex < 0) {
+      alumnosList.push({
+        id: `al-lcdn301-${st.matricula.toLowerCase()}`,
+        matricula: st.matricula,
+        nombre: st.nombre,
+        apellido_paterno: st.apellidoPaterno,
+        apellido_materno: st.apellidoMaterno,
+        email: `${st.nombre.toLowerCase().replace(/\s+/g, '.')}.${st.apellidoPaterno.toLowerCase()}@rcastellanos.cdmx.gob.mx`,
+        grado: '3° Semestre',
+        grupo: edConfig.grupo,
+        carrera_id: 'c1111111-1111-1111-1111-111111111111',
+        carrera: edConfig.carrera,
+        sede_id: 'sede-tij',
+        sede_nombre: 'Campus Tijuana',
+        tutor: 'Tutor UNRC',
+        telefono: '+526640000000',
+        estado_matricula: 'activo',
+        qr_code: st.matricula,
+        created_at: '2026-09-01T07:00:00.000Z',
+      });
+    }
+  });
+  localStorage.setItem('unrc_alumnos', JSON.stringify(alumnosList));
+
+  const rawAsist = localStorage.getItem('unrc_asistencias');
+  let asistList: Asistencia[] = rawAsist ? JSON.parse(rawAsist) : [];
+  const officialDatesSet = new Set(ESTRUCTURA_DATOS_OFFICIAL_DATES);
+  const matriculasSet = new Set(ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.map((s) => s.matricula));
+
+  asistList = asistList.filter((a) => {
+    if (/^LCDN-2026-\d+$/i.test(a.alumno_id || '')) return false;
+    if (
+      (a.grupo_id === edConfig.grupo || a.curso_id === edConfig.id) &&
+      officialDatesSet.has(a.fecha) &&
+      matriculasSet.has(a.alumno_id)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  let asistenciasGenerated = 0;
+  ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.forEach((st) => {
+    const alumnoRef = alumnosList.find((a) => a.matricula === st.matricula);
+    st.records.forEach((rec, idx) => {
+      const fecha = ESTRUCTURA_DATOS_OFFICIAL_DATES[idx];
+      if (!fecha) return;
+      const decoded = decodeSheetCell(rec);
+      if (!decoded.estadoAsistencia) return;
+
+      asistList.push({
+        id: `asist-lcdn301-${st.matricula.toLowerCase()}-${fecha}`,
+        alumno_id: st.matricula,
+        grupo_id: edConfig.grupo,
+        curso_id: edConfig.id,
+        materia: edConfig.materia,
+        tipo: 'entrada',
+        estado: decoded.estadoAsistencia,
+        fecha,
+        hora: '09:00:00',
+        dispositivo: 'Sincronizador Google Sheets LCDN 301',
+        ubicacion: 'Campus Tijuana',
+        escaneado_por: edConfig.docenteNombre,
+        observaciones:
+          decoded.estadoAsistencia === 'A'
+            ? `Presente (${decoded.rawSymbol || 'A'})`
+            : decoded.estadoAsistencia === 'R'
+            ? `Retardo (${decoded.rawSymbol})`
+            : decoded.estadoAsistencia === 'J'
+            ? 'Justificado oficial'
+            : 'Inasistencia oficial',
+        created_at: `${fecha}T09:00:00.000Z`,
+        alumno: alumnoRef,
+      });
+      asistenciasGenerated++;
+    });
+  });
+  localStorage.setItem('unrc_asistencias', JSON.stringify(asistList));
+
+  const rawPart = localStorage.getItem('unrc_participaciones');
+  let partList: Participacion[] = rawPart ? JSON.parse(rawPart) : [];
+  partList = partList.filter((p) => {
+    if (/^LCDN-2026-\d+$/i.test(p.alumno_id || '')) return false;
+    if (
+      (p.grupo_id === edConfig.grupo || p.curso_id === edConfig.id || p.materia === edConfig.materia) &&
+      officialDatesSet.has(p.fecha) &&
+      matriculasSet.has(p.alumno_id)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  let participacionesGenerated = 0;
+  let totalPointsGenerated = 0;
+
+  ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.forEach((st) => {
+    const alumnoRef = alumnosList.find((a) => a.matricula === st.matricula);
+    st.records.forEach((rec, idx) => {
+      const fecha = ESTRUCTURA_DATOS_OFFICIAL_DATES[idx];
+      if (!fecha) return;
+      const decoded = decodeSheetCell(rec);
+      if (!decoded.participacionTipo || decoded.participacionPuntos <= 0) return;
+
+      const partsToGenerate = decoded.participacionConteo >= 2 ? 2 : 1;
+      const pointsPerPart = decoded.participacionPuntos / partsToGenerate;
+
+      for (let pIdx = 1; pIdx <= partsToGenerate; pIdx++) {
+        partList.push({
+          id: `part-lcdn301-${st.matricula.toLowerCase()}-${fecha}-${pIdx}`,
+          alumno_id: st.matricula,
+          grupo_id: edConfig.grupo,
+          curso_id: edConfig.id,
+          materia: edConfig.materia,
+          fecha,
+          tipo: decoded.participacionTipo,
+          puntos: pointsPerPart,
+          observaciones:
+            partsToGenerate > 1
+              ? `Participación ${pIdx}/2 en clase (${decoded.rawSymbol}) - ${edConfig.materia}`
+              : `Participación destacada en clase (${decoded.rawSymbol}) - ${edConfig.materia}`,
+          created_at: `${fecha}T09:15:00.000Z`,
+          alumno: alumnoRef,
+        });
+        participacionesGenerated++;
+        totalPointsGenerated += pointsPerPart;
+      }
+    });
+  });
+
+  localStorage.setItem('unrc_participaciones', JSON.stringify(partList));
+  localStorage.setItem('unrc_estructura_datos_v1_official_synced', 'true');
+
+  return {
+    success: true,
+    source: 'embedded_official_dataset',
+    studentsCount: ESTRUCTURA_DATOS_STUDENTS_OFFICIAL.length,
+    asistenciasCount: asistenciasGenerated,
+    participacionesCount: participacionesGenerated,
+    totalPoints: totalPointsGenerated,
+    datesCount: ESTRUCTURA_DATOS_OFFICIAL_DATES.length,
+    message: `Sincronizados los 7 alumnos oficiales de Estructura de Datos (${asistenciasGenerated} asistencias y ${participacionesGenerated} participaciones).`,
+  };
+}
+
+/**
  * Sembrado de alumnos oficiales para grupos de Licenciatura en Ciencia de Datos para los Negocios (LCDN)
  */
 export function seedLcdnStudentsSync(): void {
   seedCienciaDatosDataSync(false);
+  seedEstructuraDatosDataSync(false);
 }
 
 /**
@@ -1512,6 +1787,9 @@ export async function syncAllOfficialGoogleSheets(force: boolean = true): Promis
   // 3. Sincronizar LCDN 201 (Programación para la Ciencia de Datos - oficial real)
   const cienciaDatosResult = seedCienciaDatosDataSync(force);
 
+  // 4. Sincronizar LCDN 301 (Estructura de Datos - oficial real)
+  const estructuraDatosResult = seedEstructuraDatosDataSync(force);
+
   // 4. Intentar actualizar en vivo desde /api/google-sheets/fetch-live si estamos en el cliente
   if (typeof window !== 'undefined') {
     try {
@@ -1538,6 +1816,7 @@ export async function syncAllOfficialGoogleSheets(force: boolean = true): Promis
       hospedaje: hospResult,
       lac_matematicas: lacResult,
       ciencia_datos: cienciaDatosResult,
+      estructura_datos: estructuraDatosResult,
     },
   };
 }
