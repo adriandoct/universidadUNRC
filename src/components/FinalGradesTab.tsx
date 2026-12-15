@@ -14,6 +14,8 @@ import {
   TrendingUp,
   ClipboardCheck,
   Sparkles,
+  ArrowDownToLine,
+  RotateCcw,
 } from 'lucide-react';
 import { db, type Asistencia, type Participacion } from '@/lib/db';
 import type { StudentItem } from './AttendanceSheet';
@@ -35,6 +37,7 @@ import {
   buildFinalGradesCopyableTSV,
   type CourseCapturedGradesMap,
   type StudentCapturedGrades,
+  type EditableGradeField,
   type FinalGradeRow,
 } from '@/lib/calificacionesFinalesUtils';
 import confetti from 'canvas-confetti';
@@ -78,6 +81,13 @@ export default function FinalGradesTab({
   const [toast, setToast] = useState<string | null>(null);
   const [isExportingAll, setIsExportingAll] = useState(false);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [bulkValues, setBulkValues] = useState<Record<EditableGradeField, string>>({
+    asistenciaManual: '',
+    participacionManual: '',
+    actividadesAula: '',
+    tareas: '',
+    problemaPrototipico: '',
+  });
   const syncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Cargar y recuperar automáticamente calificaciones guardadas (desde cualquier clave previa en localStorage + nube Supabase)
@@ -188,15 +198,17 @@ export default function FinalGradesTab({
     };
   }, [gradeRows]);
 
-  // Actualizar una celda editable (Actividades Aula, Tareas o Problema Prototípico) con auto-guardado local + nube
+  // Actualizar una celda editable (cualquiera de las 5 columnas) con auto-guardado local + nube
   const handleFieldChange = (
     matricula: string,
-    field: 'actividadesAula' | 'tareas' | 'problemaPrototipico',
+    field: EditableGradeField,
     rawValue: string
   ) => {
     const parsed = parseScoreInput(rawValue);
     setCapturedGrades((prev) => {
       const current: StudentCapturedGrades = prev[matricula] || {
+        asistenciaManual: '',
+        participacionManual: '',
         actividadesAula: '',
         tareas: '',
         problemaPrototipico: '',
@@ -218,6 +230,66 @@ export default function FinalGradesTab({
     syncTimerRef.current = setTimeout(() => {
       syncFinalGradesToSupabase().catch(() => {});
     }, 800);
+  };
+
+  // Aplicar una calificación (0 - 10) a TODA una columna de alumnos de un solo clic
+  const COLUMN_LABELS: Record<EditableGradeField, string> = {
+    asistenciaManual: 'Asistencias (15%)',
+    participacionManual: 'Participación (15%)',
+    actividadesAula: 'Actividades Aula (20%)',
+    tareas: 'Tareas (20%)',
+    problemaPrototipico: 'Problema Prototípico (30%)',
+  };
+
+  const handleApplyToColumn = (field: EditableGradeField, overrideRaw?: string) => {
+    const raw = overrideRaw !== undefined ? overrideRaw : bulkValues[field];
+    const parsed = parseScoreInput(raw);
+    const targetRows = filteredRows.length > 0 ? filteredRows : gradeRows;
+    if (targetRows.length === 0) return;
+
+    // Si es un campo capturable y está vacío, avisar al docente
+    if (parsed === '' && overrideRaw === undefined) {
+      setToast(`⚠️ Escribe primero una puntuación (0 a 10) arriba de "${COLUMN_LABELS[field]}" antes de aplicar.`);
+      setTimeout(() => setToast(null), 4000);
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    setCapturedGrades((prev) => {
+      const updated: CourseCapturedGradesMap = { ...prev };
+      targetRows.forEach((row) => {
+        const current: StudentCapturedGrades = updated[row.matricula] || {
+          asistenciaManual: '',
+          participacionManual: '',
+          actividadesAula: '',
+          tareas: '',
+          problemaPrototipico: '',
+        };
+        updated[row.matricula] = {
+          ...current,
+          [field]: parsed,
+          updatedAt: nowIso,
+        };
+      });
+      saveCourseCapturedGrades(storageKey, updated);
+      return updated;
+    });
+
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      syncFinalGradesToSupabase().catch(() => {});
+    }, 400);
+
+    if (parsed === '') {
+      setToast(
+        `↺ Columna "${COLUMN_LABELS[field]}" restaurada a cálculo automático para ${targetRows.length} alumnos.`
+      );
+    } else {
+      setToast(
+        `✅ Puntuación ${parsed} aplicada a toda la columna "${COLUMN_LABELS[field]}" (${targetRows.length} alumnos) y guardada automáticamente.`
+      );
+    }
+    setTimeout(() => setToast(null), 5000);
   };
 
   const handleSaveManual = async () => {
@@ -361,7 +433,7 @@ export default function FinalGradesTab({
           <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
             <div>
               <span className="text-emerald-300 font-black block">Asistencias</span>
-              <span className="text-[10px] text-gray-400">Automático</span>
+              <span className="text-[10px] text-gray-400">Auto o Editable (0-10)</span>
             </div>
             <span className="text-sm font-black text-emerald-300 font-mono">15%</span>
           </div>
@@ -369,7 +441,7 @@ export default function FinalGradesTab({
           <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
             <div>
               <span className="text-amber-300 font-black block">Participación</span>
-              <span className="text-[10px] text-gray-400">Automático</span>
+              <span className="text-[10px] text-gray-400">Auto o Editable (0-10)</span>
             </div>
             <span className="text-sm font-black text-amber-300 font-mono">15%</span>
           </div>
@@ -455,7 +527,7 @@ export default function FinalGradesTab({
       {/* Buscador y nota de captura */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <p className="text-xs text-gray-300">
-          Captura calificaciones en escala <strong className="text-white">0 a 10</strong> (se guardan automáticamente al escribir). Las columnas de <strong className="text-emerald-300">Asistencias (15%)</strong> y <strong className="text-amber-300">Participación (15%)</strong> se calculan automáticamente.
+          Captura calificaciones en escala <strong className="text-white">0 a 10</strong> (se guardan automáticamente en este equipo y en la nube). Usa la fila superior <strong className="text-amber-300">Aplicar a toda la columna</strong> para asignar una puntuación rápida a todo el grupo en <strong className="text-emerald-300">Asistencias</strong>, <strong className="text-amber-300">Participación</strong>, <strong className="text-cyan-300">Actividades</strong>, <strong className="text-blue-300">Tareas</strong> o <strong className="text-purple-300">Proyecto</strong>.
         </p>
 
         <div className="relative sm:w-72 shrink-0">
@@ -478,23 +550,23 @@ export default function FinalGradesTab({
               <th className="p-3 text-center w-10 border-r border-white/10">#</th>
               <th className="p-3 min-w-[120px] border-r border-white/10 whitespace-nowrap">Matrícula</th>
               <th className="p-3 min-w-[215px] border-r border-white/10 whitespace-nowrap">Nombre del Alumno</th>
-              <th className="p-2.5 text-center min-w-[115px] bg-emerald-950/40 text-emerald-300 border-r border-white/10">
+              <th className="p-2.5 text-center min-w-[140px] bg-emerald-950/40 text-emerald-300 border-r border-white/10">
                 <div>Asistencias</div>
-                <div className="text-[9px] text-emerald-400/80 font-mono">15% (Auto)</div>
+                <div className="text-[9px] text-emerald-400/80 font-mono">15% (Auto o 0–10)</div>
               </th>
-              <th className="p-2.5 text-center min-w-[115px] bg-amber-950/40 text-amber-300 border-r border-white/10">
+              <th className="p-2.5 text-center min-w-[140px] bg-amber-950/40 text-amber-300 border-r border-white/10">
                 <div>Participación</div>
-                <div className="text-[9px] text-amber-400/80 font-mono">15% (Auto)</div>
+                <div className="text-[9px] text-amber-400/80 font-mono">15% (Auto o 0–10)</div>
               </th>
-              <th className="p-2.5 text-center min-w-[140px] bg-cyan-950/40 text-cyan-200 border-r border-white/10">
+              <th className="p-2.5 text-center min-w-[145px] bg-cyan-950/40 text-cyan-200 border-r border-white/10">
                 <div>Actividades Aula</div>
                 <div className="text-[9px] text-cyan-300/80 font-mono">20% (0 – 10)</div>
               </th>
-              <th className="p-2.5 text-center min-w-[130px] bg-blue-950/40 text-blue-200 border-r border-white/10">
+              <th className="p-2.5 text-center min-w-[140px] bg-blue-950/40 text-blue-200 border-r border-white/10">
                 <div>Tareas</div>
                 <div className="text-[9px] text-blue-300/80 font-mono">20% (0 – 10)</div>
               </th>
-              <th className="p-2.5 text-center min-w-[150px] bg-purple-950/45 text-purple-200 border-r border-white/10">
+              <th className="p-2.5 text-center min-w-[155px] bg-purple-950/45 text-purple-200 border-r border-white/10">
                 <div>Problema Prototípico</div>
                 <div className="text-[9px] text-purple-300/80 font-mono">30% (0 – 10)</div>
               </th>
@@ -504,6 +576,186 @@ export default function FinalGradesTab({
               </th>
               <th className="p-2.5 text-center min-w-[100px] bg-black/40 text-gray-200">
                 Estatus
+              </th>
+            </tr>
+
+            {/* FILA SUPERIOR DE CAPTURA MASIVA POR COLUMNA */}
+            <tr className="bg-[#081326] border-t border-white/10 normal-case">
+              <th colSpan={3} className="px-3 py-2 text-right border-r border-white/10">
+                <div className="flex items-center justify-end space-x-1.5 text-[11px] font-black text-amber-300">
+                  <ArrowDownToLine className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Aplicar puntuación a toda la columna (0–10):</span>
+                </div>
+                <div className="text-[9px] font-normal text-gray-400 mt-0.5">
+                  Escribe la calificación y presiona <strong className="text-gray-200">Aplicar</strong> o <strong className="text-gray-200">Enter</strong>
+                </div>
+              </th>
+
+              {/* Aplicar masivo: Asistencias (15%) */}
+              <th className="p-2 bg-emerald-950/30 border-r border-white/10">
+                <div className="flex flex-col items-center gap-1">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      step={0.1}
+                      value={bulkValues.asistenciaManual}
+                      onChange={(e) => setBulkValues((prev) => ({ ...prev, asistenciaManual: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyToColumn('asistenciaManual');
+                      }}
+                      placeholder="0–10"
+                      className="w-14 px-1.5 py-1 text-center rounded-lg bg-black/80 border border-emerald-500/50 text-white font-mono font-bold text-[11px] focus:outline-none focus:border-emerald-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleApplyToColumn('asistenciaManual')}
+                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-black font-black text-[10px] transition-colors cursor-pointer whitespace-nowrap"
+                      title="Aplicar esta puntuación (0-10) a toda la columna de Asistencias"
+                    >
+                      Aplicar
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkValues((prev) => ({ ...prev, asistenciaManual: '' }));
+                      handleApplyToColumn('asistenciaManual', '');
+                    }}
+                    className="inline-flex items-center space-x-1 text-[9px] font-bold text-emerald-300/80 hover:text-emerald-200 cursor-pointer"
+                    title="Volver a calcular Asistencias automáticamente desde el pase de lista"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    <span>Volver a Auto</span>
+                  </button>
+                </div>
+              </th>
+
+              {/* Aplicar masivo: Participación (15%) */}
+              <th className="p-2 bg-amber-950/30 border-r border-white/10">
+                <div className="flex flex-col items-center gap-1">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      step={0.1}
+                      value={bulkValues.participacionManual}
+                      onChange={(e) => setBulkValues((prev) => ({ ...prev, participacionManual: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyToColumn('participacionManual');
+                      }}
+                      placeholder="0–10"
+                      className="w-14 px-1.5 py-1 text-center rounded-lg bg-black/80 border border-amber-500/50 text-white font-mono font-bold text-[11px] focus:outline-none focus:border-amber-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleApplyToColumn('participacionManual')}
+                      className="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black text-[10px] transition-colors cursor-pointer whitespace-nowrap"
+                      title="Aplicar esta puntuación (0-10) a toda la columna de Participación"
+                    >
+                      Aplicar
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkValues((prev) => ({ ...prev, participacionManual: '' }));
+                      handleApplyToColumn('participacionManual', '');
+                    }}
+                    className="inline-flex items-center space-x-1 text-[9px] font-bold text-amber-300/80 hover:text-amber-200 cursor-pointer"
+                    title="Volver a calcular Participación automáticamente desde el pase de lista"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    <span>Volver a Auto</span>
+                  </button>
+                </div>
+              </th>
+
+              {/* Aplicar masivo: Actividades Aula (20%) */}
+              <th className="p-2 bg-cyan-950/30 border-r border-white/10">
+                <div className="flex items-center justify-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.1}
+                    value={bulkValues.actividadesAula}
+                    onChange={(e) => setBulkValues((prev) => ({ ...prev, actividadesAula: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyToColumn('actividadesAula');
+                    }}
+                    placeholder="0–10"
+                    className="w-14 px-1.5 py-1 text-center rounded-lg bg-black/80 border border-cyan-500/50 text-white font-mono font-bold text-[11px] focus:outline-none focus:border-cyan-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleApplyToColumn('actividadesAula')}
+                    className="px-2 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-black text-[10px] transition-colors cursor-pointer whitespace-nowrap"
+                    title="Aplicar esta puntuación (0-10) a toda la columna de Actividades Aula"
+                  >
+                    Aplicar
+                  </button>
+                </div>
+              </th>
+
+              {/* Aplicar masivo: Tareas (20%) */}
+              <th className="p-2 bg-blue-950/30 border-r border-white/10">
+                <div className="flex items-center justify-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.1}
+                    value={bulkValues.tareas}
+                    onChange={(e) => setBulkValues((prev) => ({ ...prev, tareas: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyToColumn('tareas');
+                    }}
+                    placeholder="0–10"
+                    className="w-14 px-1.5 py-1 text-center rounded-lg bg-black/80 border border-blue-500/50 text-white font-mono font-bold text-[11px] focus:outline-none focus:border-blue-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleApplyToColumn('tareas')}
+                    className="px-2 py-1 rounded-lg bg-blue-500 hover:bg-blue-400 text-black font-black text-[10px] transition-colors cursor-pointer whitespace-nowrap"
+                    title="Aplicar esta puntuación (0-10) a toda la columna de Tareas"
+                  >
+                    Aplicar
+                  </button>
+                </div>
+              </th>
+
+              {/* Aplicar masivo: Problema Prototípico / Proyecto (30%) */}
+              <th className="p-2 bg-purple-950/35 border-r border-white/10">
+                <div className="flex items-center justify-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.1}
+                    value={bulkValues.problemaPrototipico}
+                    onChange={(e) => setBulkValues((prev) => ({ ...prev, problemaPrototipico: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyToColumn('problemaPrototipico');
+                    }}
+                    placeholder="0–10"
+                    className="w-14 px-1.5 py-1 text-center rounded-lg bg-black/80 border border-purple-500/55 text-white font-mono font-bold text-[11px] focus:outline-none focus:border-purple-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleApplyToColumn('problemaPrototipico')}
+                    className="px-2 py-1 rounded-lg bg-purple-400 hover:bg-purple-300 text-black font-black text-[10px] transition-colors cursor-pointer whitespace-nowrap"
+                    title="Aplicar esta puntuación (0-10) a toda la columna de Problema Prototípico"
+                  >
+                    Aplicar
+                  </button>
+                </div>
+              </th>
+
+              <th colSpan={2} className="p-2 text-center text-[9px] font-bold text-gray-400 bg-black/30">
+                Aplica a {filteredRows.length} {filteredRows.length === 1 ? 'alumno' : 'alumnos'}
               </th>
             </tr>
           </thead>
@@ -528,19 +780,83 @@ export default function FinalGradesTab({
                     {row.nombre}
                   </td>
 
-                  {/* Asistencias 15% (Automático) */}
+                  {/* Asistencias 15% (Automático o Editable 0-10) */}
                   <td className="p-2 text-center bg-emerald-950/15 border-r border-white/10 font-mono">
-                    <div className="text-emerald-300 font-black text-xs">{row.porcentajeAsistencia.toFixed(1)}%</div>
-                    <div className="text-[10px] text-emerald-400/75">
-                      +{row.aporteAsistencia.toFixed(2)} pts
+                    <div className="flex flex-col items-center space-y-1">
+                      <div className="flex items-center space-x-1">
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          step={0.1}
+                          value={row.asistenciaManual}
+                          onChange={(e) => handleFieldChange(row.matricula, 'asistenciaManual', e.target.value)}
+                          placeholder={`${(row.asistenciaAutoPct / 10).toFixed(1)}`}
+                          title={
+                            row.asistenciaManual !== ''
+                              ? `Manual: ${row.asistenciaManual}/10 (Automático era ${row.asistenciaAutoPct.toFixed(1)}%). Borra para volver a automático.`
+                              : `Automático: ${row.asistenciaAutoPct.toFixed(1)}% (${(row.asistenciaAutoPct / 10).toFixed(2)}/10). Escribe aquí para ajustar manualmente.`
+                          }
+                          className={`w-16 px-1.5 py-1 text-center rounded-lg bg-black/70 border font-mono font-bold text-xs focus:outline-none focus:ring-1 ${
+                            row.asistenciaManual !== ''
+                              ? 'border-emerald-400 text-emerald-200 focus:border-emerald-300 focus:ring-emerald-400'
+                              : 'border-emerald-500/30 text-emerald-300 placeholder-emerald-300/90 focus:border-emerald-400 focus:ring-emerald-400'
+                          }`}
+                        />
+                        {row.asistenciaManual !== '' && (
+                          <button
+                            type="button"
+                            onClick={() => handleFieldChange(row.matricula, 'asistenciaManual', '')}
+                            className="p-0.5 text-emerald-400/70 hover:text-emerald-200 cursor-pointer"
+                            title="Restaurar asistencia automática de este alumno"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-emerald-400/80">
+                        {row.porcentajeAsistencia.toFixed(0)}% · +{row.aporteAsistencia.toFixed(2)} pts
+                      </div>
                     </div>
                   </td>
 
-                  {/* Participación 15% (Automático) */}
+                  {/* Participación 15% (Automático o Editable 0-10) */}
                   <td className="p-2 text-center bg-amber-950/15 border-r border-white/10 font-mono">
-                    <div className="text-amber-300 font-black text-xs">{row.porcentajeParticipacion.toFixed(1)}%</div>
-                    <div className="text-[10px] text-amber-400/75">
-                      +{row.aporteParticipacion.toFixed(2)} pts
+                    <div className="flex flex-col items-center space-y-1">
+                      <div className="flex items-center space-x-1">
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          step={0.1}
+                          value={row.participacionManual}
+                          onChange={(e) => handleFieldChange(row.matricula, 'participacionManual', e.target.value)}
+                          placeholder={`${(row.participacionAutoPct / 10).toFixed(1)}`}
+                          title={
+                            row.participacionManual !== ''
+                              ? `Manual: ${row.participacionManual}/10 (Automático era ${row.participacionAutoPct.toFixed(1)}%). Borra para volver a automático.`
+                              : `Automático: ${row.participacionAutoPct.toFixed(1)}% (${(row.participacionAutoPct / 10).toFixed(2)}/10). Escribe aquí para ajustar manualmente.`
+                          }
+                          className={`w-16 px-1.5 py-1 text-center rounded-lg bg-black/70 border font-mono font-bold text-xs focus:outline-none focus:ring-1 ${
+                            row.participacionManual !== ''
+                              ? 'border-amber-400 text-amber-200 focus:border-amber-300 focus:ring-amber-400'
+                              : 'border-amber-500/30 text-amber-300 placeholder-amber-300/90 focus:border-amber-400 focus:ring-amber-400'
+                          }`}
+                        />
+                        {row.participacionManual !== '' && (
+                          <button
+                            type="button"
+                            onClick={() => handleFieldChange(row.matricula, 'participacionManual', '')}
+                            className="p-0.5 text-amber-400/70 hover:text-amber-200 cursor-pointer"
+                            title="Restaurar participación automática de este alumno"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-amber-400/80">
+                        {row.porcentajeParticipacion.toFixed(0)}% · +{row.aporteParticipacion.toFixed(2)} pts
+                      </div>
                     </div>
                   </td>
 

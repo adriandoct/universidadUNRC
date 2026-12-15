@@ -27,11 +27,20 @@ export const FINAL_GRADES_STORAGE_KEY = 'unrc_calificaciones_finales_v1';
 export const FINAL_GRADES_BY_MATRICULA_KEY = 'unrc_calificaciones_por_matricula_v1';
 
 export interface StudentCapturedGrades {
+  asistenciaManual?: number | '';    // opcional 0 - 10 (vacío '' = automático desde pase de lista)
+  participacionManual?: number | ''; // opcional 0 - 10 (vacío '' = automático desde participaciones)
   actividadesAula: number | '';      // 0 - 10
   tareas: number | '';               // 0 - 10
   problemaPrototipico: number | '';  // 0 - 10
   updatedAt?: string;
 }
+
+export type EditableGradeField =
+  | 'asistenciaManual'
+  | 'participacionManual'
+  | 'actividadesAula'
+  | 'tareas'
+  | 'problemaPrototipico';
 
 export type CourseCapturedGradesMap = Record<string, StudentCapturedGrades>;
 export type AllCoursesCapturedGradesStore = Record<string, CourseCapturedGradesMap>;
@@ -41,12 +50,16 @@ export interface FinalGradeRow {
   studentId: string;
   matricula: string;
   nombre: string;
-  // Automáticos (desde matriz de asistencia/participación)
-  porcentajeAsistencia: number;      // 0 - 100
-  califAsistencia: number;           // 0 - 10
+  // Asistencias y Participación (automáticos por defecto, con opción de ajuste manual 0-10)
+  asistenciaAutoPct: number;         // 0 - 100 (original del pase de lista)
+  asistenciaManual: number | '';     // '' si es automático, o 0 - 10 si se aplicó manual
+  porcentajeAsistencia: number;      // 0 - 100 (efectivo)
+  califAsistencia: number;           // 0 - 10 (efectivo)
   aporteAsistencia: number;          // 0 - 1.50
-  porcentajeParticipacion: number;   // 0 - 100
-  califParticipacion: number;        // 0 - 10
+  participacionAutoPct: number;      // 0 - 100 (original de participaciones)
+  participacionManual: number | '';  // '' si es automático, o 0 - 10 si se aplicó manual
+  porcentajeParticipacion: number;   // 0 - 100 (efectivo)
+  califParticipacion: number;        // 0 - 10 (efectivo)
   aporteParticipacion: number;       // 0 - 1.50
   // Capturables (0 - 10)
   actividadesAula: number | '';
@@ -127,18 +140,30 @@ export function loadFlatGradesByMatricula(): CourseCapturedGradesMap {
 
 function hasAnyScore(g?: StudentCapturedGrades): boolean {
   if (!g) return false;
-  return g.actividadesAula !== '' || g.tareas !== '' || g.problemaPrototipico !== '';
+  return (
+    (g.asistenciaManual !== undefined && g.asistenciaManual !== '') ||
+    (g.participacionManual !== undefined && g.participacionManual !== '') ||
+    g.actividadesAula !== '' ||
+    g.tareas !== '' ||
+    g.problemaPrototipico !== ''
+  );
 }
 
 function pickBestGrade(
   current: StudentCapturedGrades | undefined,
   candidate: StudentCapturedGrades | undefined
 ): StudentCapturedGrades | undefined {
-  if (!candidate || !hasAnyScore(candidate)) return current;
-  if (!current || !hasAnyScore(current)) return candidate;
-  const tCur = current.updatedAt ? new Date(current.updatedAt).getTime() : 0;
+  if (!candidate) return current;
+  const curHas = hasAnyScore(current);
+  const canHas = hasAnyScore(candidate);
+  const tCur = current?.updatedAt ? new Date(current.updatedAt).getTime() : 0;
   const tCan = candidate.updatedAt ? new Date(candidate.updatedAt).getTime() : 0;
-  return tCan >= tCur ? candidate : current;
+  if (!canHas && tCan === 0) return current;
+  if (!current) return canHas ? candidate : undefined;
+  if (!curHas && tCur === 0) return candidate;
+  if (tCan > tCur) return candidate;
+  if (tCur > tCan) return current;
+  return canHas && !curHas ? candidate : current;
 }
 
 /**
@@ -198,7 +223,7 @@ export function saveCourseCapturedGrades(
   Object.entries(courseGrades).forEach(([studentKey, gradeObj]) => {
     if (!gradeObj) return;
     mergedCourse[studentKey] = gradeObj;
-    if (hasAnyScore(gradeObj)) {
+    if (hasAnyScore(gradeObj) || (flat[studentKey] && gradeObj.updatedAt)) {
       flat[studentKey] = gradeObj;
     }
   });
@@ -354,8 +379,24 @@ export function calculateStudentFinalGrade(params: {
     captured,
   } = params;
 
-  const califAsistencia = Math.round((porcentajeAsistencia / 10) * 100) / 100;
-  const califParticipacion = Math.round((porcentajeParticipacion / 10) * 100) / 100;
+  const asistManualVal =
+    captured?.asistenciaManual !== undefined && captured?.asistenciaManual !== ''
+      ? Number(captured.asistenciaManual)
+      : '';
+  const partManualVal =
+    captured?.participacionManual !== undefined && captured?.participacionManual !== ''
+      ? Number(captured.participacionManual)
+      : '';
+
+  const effectivePorcentajeAsistencia =
+    asistManualVal !== '' ? Math.round(asistManualVal * 10 * 10) / 10 : porcentajeAsistencia;
+  const effectivePorcentajeParticipacion =
+    partManualVal !== '' ? Math.round(partManualVal * 10 * 10) / 10 : porcentajeParticipacion;
+
+  const califAsistencia =
+    asistManualVal !== '' ? asistManualVal : Math.round((porcentajeAsistencia / 10) * 100) / 100;
+  const califParticipacion =
+    partManualVal !== '' ? partManualVal : Math.round((porcentajeParticipacion / 10) * 100) / 100;
 
   const actVal = captured?.actividadesAula !== undefined && captured?.actividadesAula !== '' ? Number(captured.actividadesAula) : '';
   const tarVal = captured?.tareas !== undefined && captured?.tareas !== '' ? Number(captured.tareas) : '';
@@ -384,10 +425,14 @@ export function calculateStudentFinalGrade(params: {
     studentId,
     matricula,
     nombre,
-    porcentajeAsistencia,
+    asistenciaAutoPct: porcentajeAsistencia,
+    asistenciaManual: asistManualVal,
+    porcentajeAsistencia: effectivePorcentajeAsistencia,
     califAsistencia,
     aporteAsistencia,
-    porcentajeParticipacion,
+    participacionAutoPct: porcentajeParticipacion,
+    participacionManual: partManualVal,
+    porcentajeParticipacion: effectivePorcentajeParticipacion,
     califParticipacion,
     aporteParticipacion,
     actividadesAula: actVal,
