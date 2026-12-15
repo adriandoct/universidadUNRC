@@ -5,6 +5,7 @@ import { AuthProvider } from "../lib/AuthContext";
 import { Navbar } from "../components/Navbar";
 import { AuthModal } from "../components/AuthModal";
 import { VoiceAssistantWidget } from "../components/VoiceAssistantWidget";
+import { CloudSyncBootstrap } from "../components/CloudSyncBootstrap";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,6 +53,9 @@ export default function RootLayout({
 
           {/* Voice Assistant AI Widget */}
           <VoiceAssistantWidget />
+
+          {/* Automatic Mobile <-> Supabase <-> PC Sync */}
+          <CloudSyncBootstrap />
 
           {/* Footer */}
           <footer className="border-t border-white/5 py-8 bg-black/40 backdrop-blur-md text-center text-xs text-gray-500">

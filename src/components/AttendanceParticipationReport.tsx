@@ -290,6 +290,9 @@ export default function AttendanceParticipationReport({
 
   useEffect(() => {
     loadData();
+    const onCloudSync = () => loadData(false);
+    window.addEventListener('unrc-sync-complete', onCloudSync);
+    return () => window.removeEventListener('unrc-sync-complete', onCloudSync);
   }, []);
 
   // Normalizador de texto para emparejar materias

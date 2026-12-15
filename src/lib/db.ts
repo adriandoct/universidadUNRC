@@ -2950,27 +2950,34 @@ export const db = {
     if (supabase && newItems.length > 0) {
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       try {
-        const primaryPayload = newItems.map(item => ({
-          alumno_id: item.alumno?.id && uuidRegex.test(item.alumno.id) ? item.alumno.id : item.alumno_id,
-          grupo_id: item.grupo_id && uuidRegex.test(item.grupo_id) ? item.grupo_id : null,
-          tipo: item.tipo,
-          estado: item.estado,
-          fecha: item.fecha,
-          hora: item.hora,
-          dispositivo: item.dispositivo,
-          ubicacion: item.ubicacion,
-          escaneado_por: item.escaneado_por,
-          observaciones: item.materia
-            ? `${item.observaciones ? `${item.observaciones} | ` : ''}[Materia: ${item.materia}]`
-            : item.observaciones || null,
-          materia: item.materia || null
-        }));
-        const { error: insErr } = await supabase.from('asistencias').insert(primaryPayload);
-        if (insErr) {
-          // Fallback si la tabla remota asistencias no tiene columna 'materia'
-          const fallbackPayload = primaryPayload.map(({ materia: _m, ...rest }) => rest);
-          const { error: fbErr } = await supabase.from('asistencias').insert(fallbackPayload);
-          if (fbErr) console.warn('Supabase batch asistencias fallback notice:', fbErr.message);
+        const cleanPayload = newItems
+          .map(item => {
+            const resolvedId =
+              item.alumno?.id && uuidRegex.test(item.alumno.id)
+                ? item.alumno.id
+                : uuidRegex.test(item.alumno_id)
+                ? item.alumno_id
+                : null;
+            if (!resolvedId) return null;
+            return {
+              alumno_id: resolvedId,
+              grupo_id: item.grupo_id && uuidRegex.test(item.grupo_id) ? item.grupo_id : null,
+              tipo: item.tipo,
+              estado: item.estado,
+              fecha: item.fecha,
+              hora: item.hora,
+              dispositivo: item.dispositivo,
+              ubicacion: item.ubicacion,
+              escaneado_por: item.escaneado_por,
+              observaciones: item.materia
+                ? `${item.observaciones ? `${item.observaciones} | ` : ''}[Materia: ${item.materia}]`
+                : item.observaciones || null,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        if (cleanPayload.length > 0) {
+          const { error: insErr } = await supabase.from('asistencias').insert(cleanPayload);
+          if (insErr) console.warn('Supabase batch asistencias notice:', insErr.message);
         }
       } catch (e) {
         console.warn('Supabase batch asistencias notice:', e);
@@ -3386,22 +3393,30 @@ export const db = {
     if (supabase && newItems.length > 0) {
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       try {
-        const primaryPayload = newItems.map(p => ({
-          alumno_id: p.alumno?.id && uuidRegex.test(p.alumno.id) ? p.alumno.id : p.alumno_id,
-          grupo_id: p.grupo_id && uuidRegex.test(p.grupo_id) ? p.grupo_id : null,
-          fecha: p.fecha,
-          tipo: p.tipo,
-          puntos: p.puntos,
-          observaciones: p.materia
-            ? `${p.observaciones ? `${p.observaciones} | ` : ''}[Materia: ${p.materia}]`
-            : p.observaciones || null,
-          materia: p.materia || null
-        }));
-        const { error: insErr } = await supabase.from('participaciones').insert(primaryPayload);
-        if (insErr) {
-          const fallbackPayload = primaryPayload.map(({ materia: _m, ...rest }) => rest);
-          const { error: fbErr } = await supabase.from('participaciones').insert(fallbackPayload);
-          if (fbErr) console.warn('Supabase batch participaciones fallback notice:', fbErr.message);
+        const cleanPayload = newItems
+          .map(p => {
+            const resolvedId =
+              p.alumno?.id && uuidRegex.test(p.alumno.id)
+                ? p.alumno.id
+                : uuidRegex.test(p.alumno_id)
+                ? p.alumno_id
+                : null;
+            if (!resolvedId) return null;
+            return {
+              alumno_id: resolvedId,
+              grupo_id: p.grupo_id && uuidRegex.test(p.grupo_id) ? p.grupo_id : null,
+              fecha: p.fecha,
+              tipo: p.tipo,
+              puntos: p.puntos,
+              observaciones: p.materia
+                ? `${p.observaciones ? `${p.observaciones} | ` : ''}[Materia: ${p.materia}]`
+                : p.observaciones || null,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        if (cleanPayload.length > 0) {
+          const { error: insErr } = await supabase.from('participaciones').insert(cleanPayload);
+          if (insErr) console.warn('Supabase batch participaciones notice:', insErr.message);
         }
       } catch (e) {
         console.warn('Supabase batch participaciones notice:', e);
