@@ -26,6 +26,8 @@ import {
   buildCourseGradesStorageKey,
   loadCourseCapturedGrades,
   saveCourseCapturedGrades,
+  syncFinalGradesToSupabase,
+  pullFinalGradesFromSupabase,
   parseScoreInput,
   calculateStudentFinalGrade,
   exportCourseFinalGradesExcel,
@@ -75,12 +77,37 @@ export default function FinalGradesTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [isExportingAll, setIsExportingAll] = useState(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const syncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Cargar calificaciones capturadas cada vez que cambia la materia
+  // Cargar y recuperar automáticamente calificaciones guardadas (desde cualquier clave previa en localStorage + nube Supabase)
   useEffect(() => {
-    const saved = loadCourseCapturedGrades(storageKey);
-    setCapturedGrades(saved);
-  }, [storageKey]);
+    let active = true;
+    const recoveredLocal = loadCourseCapturedGrades(storageKey, students);
+    setCapturedGrades(recoveredLocal);
+    // Migrar automáticamente al storageKey canónico e índice por matrícula si recuperó datos previos
+    if (Object.keys(recoveredLocal).length > 0) {
+      saveCourseCapturedGrades(storageKey, recoveredLocal);
+    }
+
+    // También traer y fusionar cualquier calificación guardada en Supabase
+    pullFinalGradesFromSupabase().then((updated) => {
+      if (!active) return;
+      if (updated) {
+        const merged = loadCourseCapturedGrades(storageKey, students);
+        setCapturedGrades(merged);
+      }
+      // Si había datos locales recuperados, subirlos a la nube en segundo plano
+      if (Object.keys(recoveredLocal).length > 0) {
+        syncFinalGradesToSupabase().catch(() => {});
+      }
+    });
+
+    return () => {
+      active = false;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [storageKey, students]);
 
   // Calcular automáticamente % Asistencia y % Participación de cada alumno desde el historial real
   const matrix = useMemo(() => {
@@ -161,7 +188,7 @@ export default function FinalGradesTab({
     };
   }, [gradeRows]);
 
-  // Actualizar una celda editable (Actividades Aula, Tareas o Problema Prototípico) con auto-guardado inmediato
+  // Actualizar una celda editable (Actividades Aula, Tareas o Problema Prototípico) con auto-guardado local + nube
   const handleFieldChange = (
     matricula: string,
     field: 'actividadesAula' | 'tareas' | 'problemaPrototipico',
@@ -185,15 +212,24 @@ export default function FinalGradesTab({
       saveCourseCapturedGrades(storageKey, updated);
       return updated;
     });
+
+    // Sincronizar a Supabase tras 800ms de pausa al escribir
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      syncFinalGradesToSupabase().catch(() => {});
+    }, 800);
   };
 
-  const handleSaveManual = () => {
+  const handleSaveManual = async () => {
+    setIsSyncingCloud(true);
     saveCourseCapturedGrades(storageKey, capturedGrades);
+    const cloudOk = await syncFinalGradesToSupabase();
+    setIsSyncingCloud(false);
     try {
       confetti({ particleCount: 55, spread: 65, origin: { y: 0.65 } });
     } catch (_) {}
     setToast(
-      `✅ Calificaciones finales guardadas para "${activeMateria}" (${activeGrupo}). Promedio grupal: ${groupStats.avgFinal.toFixed(2)} / 10.`
+      `✅ Calificaciones finales guardadas${cloudOk ? ' en este equipo y en la nube (Supabase)' : ' localmente'} para "${activeMateria}" (${activeGrupo}). Promedio grupal: ${groupStats.avgFinal.toFixed(2)} / 10.`
     );
     setTimeout(() => setToast(null), 6000);
   };
@@ -280,10 +316,11 @@ export default function FinalGradesTab({
             <button
               type="button"
               onClick={handleSaveManual}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-black text-xs shadow-lg shadow-emerald-500/25 transition-all flex items-center space-x-1.5 cursor-pointer"
+              disabled={isSyncingCloud}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-black text-xs shadow-lg shadow-emerald-500/25 transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4 text-black" />
-              <span>Guardar Calificaciones</span>
+              <span>{isSyncingCloud ? 'Guardando en la nube...' : 'Guardar Calificaciones'}</span>
             </button>
 
             <button

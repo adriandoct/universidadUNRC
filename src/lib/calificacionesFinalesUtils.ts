@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { Alumno, Asistencia, Participacion } from './db';
+import { supabase, type Alumno, type Asistencia, type Participacion } from './db';
 import {
   OFFICIAL_GOOGLE_SHEETS_REGISTRY,
   SEMESTER_CLOSING_DATE,
@@ -24,6 +24,7 @@ export const FINAL_GRADE_WEIGHTS = {
 } as const;
 
 export const FINAL_GRADES_STORAGE_KEY = 'unrc_calificaciones_finales_v1';
+export const FINAL_GRADES_BY_MATRICULA_KEY = 'unrc_calificaciones_por_matricula_v1';
 
 export interface StudentCapturedGrades {
   actividadesAula: number | '';      // 0 - 10
@@ -61,7 +62,8 @@ export interface FinalGradeRow {
 }
 
 /**
- * Clave canónica por materia/grupo para persistir calificaciones independientemente de variantes de ID
+ * Clave canónica INMUTABLE por grupo/materia para persistir calificaciones
+ * aunque el título de la materia cambie levemente (mayúsculas, acentos o nombre del catálogo).
  */
 export function buildCourseGradesStorageKey(materia?: string, grupo?: string, courseId?: string): string {
   const norm = (s?: string) =>
@@ -73,10 +75,28 @@ export function buildCourseGradesStorageKey(materia?: string, grupo?: string, co
       .replace(/_+/g, '_')
       .replace(/^_|_$/g, '');
 
+  const combined = `${norm(grupo)} ${norm(materia)} ${norm(courseId)}`;
+
+  // Claves canónicas fijas para las 5 materias oficiales UNRC (evita pérdida al cambiar de nombre o pestaña)
+  if (combined.includes('phlcdn_201') || combined.includes('ciencia_de_datos') || combined.includes('programacion_para_la_ciencia') || combined.includes('programacion_web')) {
+    return 'phlcdn_201_tij';
+  }
+  if (combined.includes('phlcdn_301') || combined.includes('estructura')) {
+    return 'phlcdn_301_tij';
+  }
+  if (combined.includes('phlcdn_401') || combined.includes('nosql')) {
+    return 'phlcdn_401_tij';
+  }
+  if (combined.includes('phltur') || combined.includes('hospedaje') || combined.includes('turismo')) {
+    return 'phltur_201_tij';
+  }
+  if (combined.includes('phlac') || combined.includes('203') || combined.includes('matemat')) {
+    return 'phlac_203_tij';
+  }
+
   const g = norm(grupo);
+  if (g && g !== 'grupo_unrc') return g;
   const m = norm(materia);
-  if (g && m) return `${g}__${m}`;
-  if (g) return g;
   if (m) return m;
   return norm(courseId) || 'curso_general';
 }
@@ -93,19 +113,216 @@ export function loadAllCapturedGradesStore(): AllCoursesCapturedGradesStore {
   }
 }
 
-export function loadCourseCapturedGrades(courseStorageKey: string): CourseCapturedGradesMap {
-  const store = loadAllCapturedGradesStore();
-  return store[courseStorageKey] || {};
+export function loadFlatGradesByMatricula(): CourseCapturedGradesMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(FINAL_GRADES_BY_MATRICULA_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
+function hasAnyScore(g?: StudentCapturedGrades): boolean {
+  if (!g) return false;
+  return g.actividadesAula !== '' || g.tareas !== '' || g.problemaPrototipico !== '';
+}
+
+function pickBestGrade(
+  current: StudentCapturedGrades | undefined,
+  candidate: StudentCapturedGrades | undefined
+): StudentCapturedGrades | undefined {
+  if (!candidate || !hasAnyScore(candidate)) return current;
+  if (!current || !hasAnyScore(current)) return candidate;
+  const tCur = current.updatedAt ? new Date(current.updatedAt).getTime() : 0;
+  const tCan = candidate.updatedAt ? new Date(candidate.updatedAt).getTime() : 0;
+  return tCan >= tCur ? candidate : current;
+}
+
+/**
+ * Carga y RECUPERA automáticamente las calificaciones de un curso buscando en:
+ * 1) La clave canónica del curso
+ * 2) TODAS las claves históricas de unrc_calificaciones_finales_v1 (por si cambió el nombre de la materia)
+ * 3) El índice plano por matrícula (unrc_calificaciones_por_matricula_v1)
+ */
+export function loadCourseCapturedGrades(
+  courseStorageKey: string,
+  students?: Array<{ id: string; student_code: string; name?: string }>
+): CourseCapturedGradesMap {
+  const store = loadAllCapturedGradesStore();
+  const flat = loadFlatGradesByMatricula();
+  const result: CourseCapturedGradesMap = { ...(store[courseStorageKey] || {}) };
+
+  // Si tenemos la lista de alumnos del grupo, escanear TODAS las claves guardadas para recuperar cualquier calificación previa
+  if (students && students.length > 0) {
+    students.forEach((st) => {
+      let best: StudentCapturedGrades | undefined = result[st.student_code] || result[st.id];
+
+      // 1. Revisar índice plano por matrícula / id
+      best = pickBestGrade(best, flat[st.student_code]);
+      best = pickBestGrade(best, flat[st.id]);
+
+      // 2. Escanear todas las claves previas del store por si se guardó bajo otro nombre de materia
+      Object.values(store).forEach((courseMap) => {
+        if (!courseMap || typeof courseMap !== 'object') return;
+        best = pickBestGrade(best, courseMap[st.student_code]);
+        best = pickBestGrade(best, courseMap[st.id]);
+      });
+
+      if (best && hasAnyScore(best)) {
+        result[st.student_code] = best;
+      }
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Guarda calificaciones haciendo MERGE seguro (nunca borra alumnos previos ni sobreescribe con vacío)
+ * tanto en la clave canónica del curso como en el índice plano por matrícula.
+ */
 export function saveCourseCapturedGrades(
   courseStorageKey: string,
   courseGrades: CourseCapturedGradesMap
 ): void {
   if (typeof window === 'undefined') return;
   const store = loadAllCapturedGradesStore();
-  store[courseStorageKey] = courseGrades;
+  const existingCourse = store[courseStorageKey] || {};
+  const mergedCourse: CourseCapturedGradesMap = { ...existingCourse };
+
+  const flat = loadFlatGradesByMatricula();
+
+  Object.entries(courseGrades).forEach(([studentKey, gradeObj]) => {
+    if (!gradeObj) return;
+    mergedCourse[studentKey] = gradeObj;
+    if (hasAnyScore(gradeObj)) {
+      flat[studentKey] = gradeObj;
+    }
+  });
+
+  store[courseStorageKey] = mergedCourse;
   localStorage.setItem(FINAL_GRADES_STORAGE_KEY, JSON.stringify(store));
+  localStorage.setItem(FINAL_GRADES_BY_MATRICULA_KEY, JSON.stringify(flat));
+}
+
+/**
+ * Persiste el store completo de calificaciones finales en Supabase (dentro de metadatos de DOC-UNRC-03)
+ * para que NUNCA se pierdan entre dispositivos, navegadores o recargas.
+ */
+export async function syncFinalGradesToSupabase(): Promise<boolean> {
+  if (!supabase || typeof window === 'undefined') return false;
+  try {
+    const store = loadAllCapturedGradesStore();
+    const flat = loadFlatGradesByMatricula();
+    const hasData = Object.keys(store).length > 0 || Object.keys(flat).length > 0;
+    if (!hasData) return false;
+
+    const { data: docRows, error } = await supabase
+      .from('docentes')
+      .select('id, departamento')
+      .eq('num_empleado', 'DOC-UNRC-03')
+      .limit(1);
+
+    if (error || !docRows || docRows.length === 0) return false;
+    const doc = docRows[0];
+    const rawDept = String(doc.departamento || '');
+    const parts = rawDept.split('@@UNRC_DOC_META@@');
+    const baseDept = parts[0].trim();
+    let meta: any = {};
+    if (parts[1]) {
+      try {
+        meta = JSON.parse(parts[1]);
+      } catch {
+        meta = {};
+      }
+    }
+
+    // Fusionar con lo que ya existía en la nube sin borrar nunca registros previos
+    const cloudStore: AllCoursesCapturedGradesStore = meta.calificaciones_finales || {};
+    const mergedStore: AllCoursesCapturedGradesStore = { ...cloudStore };
+    Object.entries(store).forEach(([cKey, cMap]) => {
+      mergedStore[cKey] = { ...(mergedStore[cKey] || {}), ...cMap };
+    });
+
+    const cloudFlat: CourseCapturedGradesMap = meta.calificaciones_por_matricula || {};
+    const mergedFlat: CourseCapturedGradesMap = { ...cloudFlat };
+    Object.entries(flat).forEach(([sKey, gObj]) => {
+      const best = pickBestGrade(mergedFlat[sKey], gObj);
+      if (best) mergedFlat[sKey] = best;
+    });
+
+    meta.calificaciones_finales = mergedStore;
+    meta.calificaciones_por_matricula = mergedFlat;
+
+    const encodedDept = `${baseDept}\n@@UNRC_DOC_META@@${JSON.stringify(meta)}`;
+    const { error: updErr } = await supabase
+      .from('docentes')
+      .update({ departamento: encodedDept })
+      .eq('id', doc.id);
+
+    return !updErr;
+  } catch (err) {
+    console.warn('syncFinalGradesToSupabase notice:', err);
+    return false;
+  }
+}
+
+/**
+ * Descarga y fusiona calificaciones finales guardadas en Supabase hacia localStorage
+ * (respetando siempre la versión más reciente y sin borrar datos locales).
+ */
+export async function pullFinalGradesFromSupabase(): Promise<boolean> {
+  if (!supabase || typeof window === 'undefined') return false;
+  try {
+    const { data: docRows, error } = await supabase
+      .from('docentes')
+      .select('departamento')
+      .eq('num_empleado', 'DOC-UNRC-03')
+      .limit(1);
+
+    if (error || !docRows || docRows.length === 0) return false;
+    const rawDept = String(docRows[0].departamento || '');
+    if (!rawDept.includes('@@UNRC_DOC_META@@')) return false;
+    const meta = JSON.parse(rawDept.split('@@UNRC_DOC_META@@')[1]);
+
+    const cloudStore: AllCoursesCapturedGradesStore = meta.calificaciones_finales || {};
+    const cloudFlat: CourseCapturedGradesMap = meta.calificaciones_por_matricula || {};
+
+    const localStore = loadAllCapturedGradesStore();
+    const localFlat = loadFlatGradesByMatricula();
+
+    let changed = false;
+    Object.entries(cloudStore).forEach(([cKey, cMap]) => {
+      if (!localStore[cKey]) localStore[cKey] = {};
+      Object.entries(cMap || {}).forEach(([sKey, gObj]) => {
+        const best = pickBestGrade(localStore[cKey][sKey], gObj);
+        if (best && best !== localStore[cKey][sKey]) {
+          localStore[cKey][sKey] = best;
+          changed = true;
+        }
+      });
+    });
+
+    Object.entries(cloudFlat).forEach(([sKey, gObj]) => {
+      const best = pickBestGrade(localFlat[sKey], gObj);
+      if (best && best !== localFlat[sKey]) {
+        localFlat[sKey] = best;
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      localStorage.setItem(FINAL_GRADES_STORAGE_KEY, JSON.stringify(localStore));
+      localStorage.setItem(FINAL_GRADES_BY_MATRICULA_KEY, JSON.stringify(localFlat));
+    }
+    return changed;
+  } catch (err) {
+    console.warn('pullFinalGradesFromSupabase notice:', err);
+    return false;
+  }
 }
 
 export function parseScoreInput(raw: string): number | '' {
@@ -424,7 +641,6 @@ export function exportAllCoursesFinalGradesWorkbook(params: {
     ciclo = '2026-2',
   } = params;
 
-  const store = loadAllCapturedGradesStore();
   const wb = XLSX.utils.book_new();
   const norm = (s?: string) =>
     (s || '')
@@ -513,12 +729,9 @@ export function exportAllCoursesFinalGradesWorkbook(params: {
       closingDate: SEMESTER_CLOSING_DATE,
     });
 
-    // Buscar calificaciones capturadas para esta materia por cualquier clave coincidente
+    // Buscar calificaciones capturadas para esta materia usando recuperación cruzada + índice por matrícula
     const primaryKey = buildCourseGradesStorageKey(config.materia, config.grupo, config.id);
-    const matchingKey =
-      Object.keys(store).find((k) => k === primaryKey || k.includes(norm(config.grupo).replace(/[^a-z0-9]/g, '_'))) ||
-      primaryKey;
-    const courseCaptured = store[matchingKey] || {};
+    const courseCaptured = loadCourseCapturedGrades(primaryKey, studentsList);
 
     const gradeRows: FinalGradeRow[] = matrix.rows.map((mr) => {
       const captured = courseCaptured[mr.matricula] || courseCaptured[mr.id];

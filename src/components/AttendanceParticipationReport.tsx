@@ -163,6 +163,7 @@ export default function AttendanceParticipationReport({
         participaciones: JSON.parse(localStorage.getItem('unrc_participaciones') || '[]'),
         alumnos: JSON.parse(localStorage.getItem('unrc_alumnos') || '[]'),
         calificacionesFinales: JSON.parse(localStorage.getItem('unrc_calificaciones_finales_v1') || '{}'),
+        calificacionesPorMatricula: JSON.parse(localStorage.getItem('unrc_calificaciones_por_matricula_v1') || '{}'),
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -225,6 +226,11 @@ export default function AttendanceParticipationReport({
         const curCalif = JSON.parse(localStorage.getItem('unrc_calificaciones_finales_v1') || '{}');
         const mergedCalif = { ...curCalif, ...parsed.calificacionesFinales };
         localStorage.setItem('unrc_calificaciones_finales_v1', JSON.stringify(mergedCalif));
+      }
+      if (parsed.calificacionesPorMatricula && typeof parsed.calificacionesPorMatricula === 'object') {
+        const curMat = JSON.parse(localStorage.getItem('unrc_calificaciones_por_matricula_v1') || '{}');
+        const mergedMat = { ...curMat, ...parsed.calificacionesPorMatricula };
+        localStorage.setItem('unrc_calificaciones_por_matricula_v1', JSON.stringify(mergedMat));
       }
 
       const syncRes = await db.sincronizarLocalStorageASupabase();

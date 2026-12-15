@@ -2349,9 +2349,10 @@ export default function AttendanceSheet({
       {/* ========================================================================= */}
       {activeTab === 'grades' && (
         <FinalGradesTab
+          key={`${courseId}-${courseGrupo || ''}`}
           courseId={courseId}
           courseName={courseName}
-          courseMateria={activeMateria || courseMateria}
+          courseMateria={courseMateria || activeMateria}
           courseGrupo={courseGrupo || currentSheetConfig?.grupo}
           carrera={currentSheetConfig?.carrera}
           docenteNombre={currentSheetConfig?.docenteNombre}

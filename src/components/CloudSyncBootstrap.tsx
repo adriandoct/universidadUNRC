@@ -3,6 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Cloud, CheckCircle2, X } from 'lucide-react';
 import { db } from '@/lib/db';
+import {
+  pullFinalGradesFromSupabase,
+  syncFinalGradesToSupabase,
+} from '@/lib/calificacionesFinalesUtils';
 
 /**
  * Sincronizador automático global Celular <-> Supabase <-> PC.
@@ -23,6 +27,15 @@ export function CloudSyncBootstrap() {
         const rawP = localStorage.getItem('unrc_participaciones');
         const hasLocal =
           (rawA && rawA.length > 4) || (rawP && rawP.length > 4);
+
+        // Sincronizar también calificaciones finales con Supabase (bajar respaldo + subir locales)
+        try {
+          await pullFinalGradesFromSupabase();
+          await syncFinalGradesToSupabase();
+        } catch {
+          // non-blocking
+        }
+
         if (!hasLocal) return;
 
         const res = await db.sincronizarLocalStorageASupabase();

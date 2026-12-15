@@ -1199,7 +1199,28 @@ export const db = {
           ? params.carreras_asignadas.join(' / ')
           : (targetDoc.departamento || 'Licenciatura');
 
+        // Preservar calificaciones_finales / calificaciones_por_matricula existentes en @@UNRC_DOC_META@@
+        let preservedGradesMeta: Record<string, any> = {};
+        try {
+          const { data: existingDoc } = await supabase
+            .from('docentes')
+            .select('departamento')
+            .eq('num_empleado', targetDoc.num_empleado)
+            .maybeSingle();
+          const rawExistingDept = String(existingDoc?.departamento || '');
+          const markerIdx = rawExistingDept.indexOf('\n@@UNRC_DOC_META@@');
+          if (markerIdx !== -1) {
+            const parsedMeta = JSON.parse(rawExistingDept.slice(markerIdx + '\n@@UNRC_DOC_META@@'.length));
+            if (parsedMeta.calificaciones_finales) preservedGradesMeta.calificaciones_finales = parsedMeta.calificaciones_finales;
+            if (parsedMeta.calificaciones_por_matricula) preservedGradesMeta.calificaciones_por_matricula = parsedMeta.calificaciones_por_matricula;
+            if (parsedMeta.calificaciones_updated_at) preservedGradesMeta.calificaciones_updated_at = parsedMeta.calificaciones_updated_at;
+          }
+        } catch {
+          // ignore
+        }
+
         const scheduleMeta = {
+          ...preservedGradesMeta,
           horarios: params.horarios,
           horario_resumen: params.horario_resumen,
           carreras_asignadas: params.carreras_asignadas,
@@ -3804,7 +3825,28 @@ export const db = {
     if (supabase) {
       for (const d of affectedItems) {
         try {
+          // Preservar calificaciones finales ya respaldadas en @@UNRC_DOC_META@@
+          let preservedGradesMeta: Record<string, any> = {};
+          try {
+            const { data: existingDoc } = await supabase
+              .from('docentes')
+              .select('departamento')
+              .eq('num_empleado', d.num_empleado)
+              .maybeSingle();
+            const rawExistingDept = String(existingDoc?.departamento || '');
+            const markerIdx = rawExistingDept.indexOf('\n@@UNRC_DOC_META@@');
+            if (markerIdx !== -1) {
+              const parsedMeta = JSON.parse(rawExistingDept.slice(markerIdx + '\n@@UNRC_DOC_META@@'.length));
+              if (parsedMeta.calificaciones_finales) preservedGradesMeta.calificaciones_finales = parsedMeta.calificaciones_finales;
+              if (parsedMeta.calificaciones_por_matricula) preservedGradesMeta.calificaciones_por_matricula = parsedMeta.calificaciones_por_matricula;
+              if (parsedMeta.calificaciones_updated_at) preservedGradesMeta.calificaciones_updated_at = parsedMeta.calificaciones_updated_at;
+            }
+          } catch {
+            // ignore
+          }
+
           const scheduleMeta = {
+            ...preservedGradesMeta,
             horarios: d.horarios || [],
             horario_resumen: d.horario_resumen || 'Por programar',
             carreras_asignadas: d.carreras_asignadas || [d.departamento || 'Licenciatura'],
