@@ -162,6 +162,7 @@ export default function AttendanceParticipationReport({
         asistencias: JSON.parse(localStorage.getItem('unrc_asistencias') || '[]'),
         participaciones: JSON.parse(localStorage.getItem('unrc_participaciones') || '[]'),
         alumnos: JSON.parse(localStorage.getItem('unrc_alumnos') || '[]'),
+        calificacionesFinales: JSON.parse(localStorage.getItem('unrc_calificaciones_finales_v1') || '{}'),
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -219,6 +220,12 @@ export default function AttendanceParticipationReport({
 
       localStorage.setItem('unrc_asistencias', JSON.stringify(curAsist));
       localStorage.setItem('unrc_participaciones', JSON.stringify(curPart));
+
+      if (parsed.calificacionesFinales && typeof parsed.calificacionesFinales === 'object') {
+        const curCalif = JSON.parse(localStorage.getItem('unrc_calificaciones_finales_v1') || '{}');
+        const mergedCalif = { ...curCalif, ...parsed.calificacionesFinales };
+        localStorage.setItem('unrc_calificaciones_finales_v1', JSON.stringify(mergedCalif));
+      }
 
       const syncRes = await db.sincronizarLocalStorageASupabase();
       await loadData(false);

@@ -73,6 +73,7 @@ import AttendanceCalendarWidget from './AttendanceCalendarWidget';
 import AttendanceCalendarHistory from './AttendanceCalendarHistory';
 import GroupBackupSpreadsheet from './GroupBackupSpreadsheet';
 import AttendanceParticipationReport from './AttendanceParticipationReport';
+import FinalGradesTab from './FinalGradesTab';
 import confetti from 'canvas-confetti';
 import * as XLSX from 'xlsx';
 
@@ -108,7 +109,7 @@ export default function AttendanceSheet({
   onAttendanceSubmitted,
 }: AttendanceSheetProps) {
   // Current active view tab
-  const [activeTab, setActiveTab] = useState<'sheet' | 'board' | 'calendar' | 'spreadsheet' | 'report'>('sheet');
+  const [activeTab, setActiveTab] = useState<'sheet' | 'board' | 'calendar' | 'spreadsheet' | 'report' | 'grades'>('sheet');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTijuanaDateString());
   const [isCalendarWidgetOpen, setIsCalendarWidgetOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1561,6 +1562,19 @@ export default function AttendanceSheet({
             <BarChart3 className="w-4 h-4 text-purple-300" />
             <span>📊 Reporte por Fecha</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('grades')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer ${
+              activeTab === 'grades'
+                ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-black shadow-lg shadow-amber-500/30'
+                : 'text-amber-200/80 hover:text-white hover:bg-white/5 border border-amber-500/20'
+            }`}
+          >
+            <Award className={`w-4 h-4 ${activeTab === 'grades' ? 'text-black' : 'text-amber-300'}`} />
+            <span>🏆 Calificación Final</span>
+          </button>
         </div>
 
         {/* Live Counters */}
@@ -2327,6 +2341,25 @@ export default function AttendanceSheet({
           initialDate={selectedDate}
           allCoursesList={allCoursesList}
           embedded={true}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 6: CALIFICACIÓN FINAL POR MATERIA (15% ASIST / 15% PART / 20% ACT / 20% TAREAS / 30% PROB. PROTOTÍPICO) */}
+      {/* ========================================================================= */}
+      {activeTab === 'grades' && (
+        <FinalGradesTab
+          courseId={courseId}
+          courseName={courseName}
+          courseMateria={activeMateria || courseMateria}
+          courseGrupo={courseGrupo || currentSheetConfig?.grupo}
+          carrera={currentSheetConfig?.carrera}
+          docenteNombre={currentSheetConfig?.docenteNombre}
+          ciclo={currentSheetConfig?.ciclo}
+          students={students}
+          allAsistencias={allCourseAsistencias}
+          allParticipaciones={allParticipaciones}
+          classDates={currentSheetConfig?.classDates || []}
         />
       )}
 
